@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SF Small-Business Resilience Control Tower · A4I 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <style>
+    body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .prose-memo h1, .prose-memo h2, .prose-memo h3 { font-weight: 700; margin-top: 0.9rem; margin-bottom: 0.35rem; color: #0f172a; }
+    .prose-memo h1 { font-size: 1.05rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.25rem; }
+    .prose-memo h3 { font-size: 0.92rem; color: #1e40af; }
+    .prose-memo p { margin: 0.35rem 0; line-height: 1.5; }
+    .prose-memo ul { list-style: disc; margin-left: 1.2rem; margin-top: 0.25rem; margin-bottom: 0.35rem; }
+    .prose-memo table { width: 100%; border-collapse: collapse; margin: 0.5rem 0; font-size: 0.78rem; }
+    .prose-memo th, .prose-memo td { border: 1px solid #cbd5e1; padding: 0.32rem 0.45rem; text-align: left; }
+    .prose-memo th { background: #f1f5f9; font-weight: 600; }
+    .prose-memo code { background: #f1f5f9; padding: 0.08rem 0.3rem; border-radius: 0.25rem; font-size: 0.78rem; }
+    .prose-memo pre { background: #0f172a; color: #e2e8f0; padding: 0.6rem; border-radius: 0.4rem; overflow-x: auto; font-size: 0.75rem; margin: 0.4rem 0; }
+    .prose-memo blockquote { border-left: 3px solid #f59e0b; background: #fffbeb; padding: 0.4rem 0.65rem; margin: 0.4rem 0; font-size: 0.8rem; }
+
+    /* Viewport-safe floating hover tooltips (never clipped by overflow-x-auto tables) */
+    .tip { position: relative; display: inline-flex; align-items: center; cursor: help; }
+    .tip .tip-box { display: none; }
+    #global-tip {
+      position: fixed; z-index: 9999; pointer-events: none;
+      max-width: 290px; padding: 9px 11px; border-radius: 9px;
+      background: rgba(15, 23, 42, 0.97); color: #f8fafc; border: 1px solid #334155;
+      font-size: 11.5px; font-weight: 400; line-height: 1.45;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.35);
+      transition: opacity 0.12s ease;
+    }
+    .leaflet-tooltip.sf-map-tip {
+      background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid #334155;
+      border-radius: 10px; padding: 10px 12px; box-shadow: 0 12px 28px rgba(15,23,42,0.35);
+      font-size: 12px; line-height: 1.4;
+    }
+    .leaflet-tooltip.sf-map-tip::before { border-top-color: rgba(15, 23, 42, 0.96); }
+    .corr-pill {
+      background: rgba(15, 23, 42, 0.86); color: #ffffff; padding: 2px 6px; border-radius: 999px;
+      font-size: 10px; font-weight: 600; white-space: nowrap; border: 1px solid rgba(255,255,255,0.4);
+      box-shadow: 0 2px 6px rgba(15,23,42,0.28); pointer-events: none;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #memo-print-area, #memo-print-area * { visibility: visible; }
+      #memo-print-area { position: fixed; inset: 0; padding: 24px; background: white; box-shadow: none; overflow: visible; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1460px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-sm">SF</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold leading-tight">San Francisco Small-Business Resilience Control Tower</h1>
+          <p class="text-xs text-slate-400">10 Commercial Corridors · Hidden Supply-Chain Risk · Relief Reserve Planning · AI Grant Advisor</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <label class="tip flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1">
+          <span class="text-slate-400">Role:</span>
+          <select id="role-select" onchange="setRole(this.value)" class="bg-slate-800 text-amber-300 font-semibold focus:outline-none">
+            <option value="ANALYST">Analyst (View Only)</option>
+            <option value="GRANT_OFFICER" selected>Grant Officer (≤ $25k)</option>
+            <option value="DIRECTOR">OEWD Director (≤ $250k)</option>
+          </select>
+          <span class="tip-box"><strong>Server-Enforced RBAC:</strong> Role is sent via <code>X-Officer-Role</code> and validated server-side in FastAPI against BigQuery before any grant approval or override is saved. Analysts get 403; Grant Officers are capped at $25,000; OEWD Directors unlock full authority up to $250,000.</span>
+        </label>
+        <label class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1">
+          <span class="text-slate-400">Neighborhood:</span>
+          <select id="corridor-select" onchange="setCorridor(this.value)" class="bg-slate-800 text-white font-semibold focus:outline-none">
+            <option value="Central Market">Central Market</option>
+            <option value="Chinatown">Chinatown</option>
+            <option value="Market/Castro">Market/Castro</option>
+            <option value="Mission Street">Mission Street</option>
+            <option value="Union Street">Union Street</option>
+            <option value="North Beach">North Beach</option>
+            <option value="Parkside Taraval">Parkside Taraval</option>
+            <option value="24th St">24th St</option>
+            <option value="Geary Boulevard">Geary Boulevard</option>
+            <option value="West Portal">West Portal</option>
+          </select>
+        </label>
+        <div class="flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 overflow-x-auto whitespace-nowrap">
+          <button id="tab-map" onclick="setTab('map')" class="px-2.5 py-1.5 rounded-md font-medium bg-emerald-600 text-white">1. SF Map</button>
+          <button id="tab-ct" onclick="setTab('dashboard')" class="px-2.5 py-1.5 rounded-md font-medium text-slate-300 hover:text-white">2. Control Tower</button>
+          <button id="tab-wb" onclick="setTab('workbench')" class="px-2.5 py-1.5 rounded-md font-medium text-slate-300 hover:text-white">3. Grant Advisor</button>
+          <button id="tab-gov" onclick="setTab('governance')" class="px-2.5 py-1.5 rounded-md font-medium text-slate-300 hover:text-white">4. Governance &amp; Access</button>
+          <button id="tab-arch" onclick="setTab('overview')" class="px-2.5 py-1.5 rounded-md font-medium text-slate-300 hover:text-white">5. Overview</button>
+        </div>
+        <a href="/dev-ui/" target="_blank" class="px-2.5 py-1.5 rounded-md bg-slate-800 border border-slate-700 text-slate-300 hover:text-white">ADK Dev UI ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1460px] mx-auto px-4 py-4">
+    <!-- ===================================================================== -->
+    <!-- TAB 1: INTERACTIVE SAN FRANCISCO CORRIDOR MAP                         -->
+    <!-- ===================================================================== -->
+    <section id="panel-map" class="space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div>
+          <span class="font-bold text-slate-900">City-Wide Risk Map (All 10 SF Commercial Corridors)</span>
+          <span class="text-slate-500 ml-2">Hover any shaded neighborhood for takeaways · Single-click to inspect · <strong>Double-click to drill down</strong></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-slate-500 font-medium">Shade map by:</span>
+          <div class="flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+            <button id="lens-risk" onclick="setMapLens('risk')" class="px-2.5 py-1 rounded-md font-semibold bg-rose-600 text-white">At-Risk Local Shops</button>
+            <button id="lens-pov" onclick="setMapLens('poverty')" class="px-2.5 py-1 rounded-md font-medium text-slate-700">Neighborhood Poverty %</button>
+            <button id="lens-fc" onclick="setMapLens('forecast')" class="px-2.5 py-1 rounded-md font-medium text-slate-700">Projected 6-Mo Closures</button>
+          </div>
+          <div class="flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+            <button id="base-esri" onclick="setBasemap('esri')" class="px-2 py-1 rounded-md font-semibold bg-slate-800 text-white">Clean Map</button>
+            <button id="base-osm" onclick="setBasemap('osm')" class="px-2 py-1 rounded-md font-medium text-slate-700">Streets</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left: Real Street-Level Leaflet Map -->
+        <div class="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-2">
+          <div id="sf-leaflet-map" class="w-full h-[540px] rounded-lg border border-slate-200 z-0"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+            <div class="flex items-center gap-3">
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-emerald-400 inline-block"></span> Lower Intensity</span>
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-amber-400 inline-block"></span> Moderate</span>
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-rose-600 inline-block"></span> Highest Priority</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600 border border-white inline-block"></span> Largest Workplace Hub</span>
+            </div>
+            <span>Showing all 10 official SF Commercial Corridors (parks &amp; residential areas excluded · computed via BigQuery GIS)</span>
+          </div>
+        </div>
+
+        <!-- Right: Corridor Spotlight & Quick-Ask Launcher -->
+        <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div>
+                <div class="text-[11px] uppercase tracking-wider text-blue-600 font-semibold">Selected Neighborhood</div>
+                <h2 id="map-spot-name" class="text-lg font-bold text-slate-900">Central Market</h2>
+                <p id="map-spot-sub" class="text-xs text-slate-500">Loading live metrics...</p>
+              </div>
+              <button onclick="setTab('dashboard')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shrink-0">Drill Down →</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="tip p-2.5 rounded-lg bg-slate-50 border border-slate-200 block w-full">
+                <div class="flex items-center justify-between text-slate-500 w-full">
+                  <span>At-Risk Local Shops</span>
+                  <span class="text-slate-400 font-bold">ⓘ</span>
+                </div>
+                <div id="map-spot-risk" class="text-base font-bold text-rose-700 mt-0.5">--</div>
+                <span id="map-spot-risk-tip" class="tip-box">How we flag risk: 45% single-hub buyer concentration + 30% exposed worker footfall shock + 25% tract poverty + SBA debt/charge-off stress. Chains &amp; enterprise tech excluded.</span>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div class="text-slate-500">Neighborhood Poverty</div>
+                <div id="map-spot-pov" class="text-base font-bold text-slate-900">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div class="text-slate-500">Projected 6-Mo Closures</div>
+                <div id="map-spot-fc" class="text-base font-bold text-amber-700">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div class="text-slate-500">Forecast Confidence</div>
+                <div id="map-spot-conf" class="text-sm font-bold text-emerald-700 mt-0.5">--</div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-lg bg-amber-50/70 border border-amber-200 text-xs space-y-1.5">
+              <div class="font-bold text-amber-950">Key Takeaway</div>
+              <div id="map-spot-takeaway" class="text-amber-900 leading-relaxed">Select a neighborhood on the map to view its top at-risk local shop and largest workplace hub.</div>
+            </div>
+
+            <div class="space-y-1.5 text-xs">
+              <div class="font-semibold text-slate-700">Quick Actions for This Neighborhood</div>
+              <button id="map-btn-sim" onclick="simulateCurrentTopHub()" class="w-full text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-blue-700 text-white font-medium flex items-center justify-between">
+                <span>🎯 Simulate Top Workplace Hub Closing</span>
+                <span>→</span>
+              </button>
+              <button onclick="openAdvisorWithPrompt('memo')" class="w-full text-left px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-medium flex items-center justify-between">
+                <span>📋 Ask AI Advisor for a $50k Friday Grant Memo</span>
+                <span>→</span>
+              </button>
+              <button onclick="openAdvisorWithPrompt('sba')" class="w-full text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 font-medium flex items-center justify-between">
+                <span>🏦 Check Real SBA 7(a) Loans &amp; Failures</span>
+                <span>→</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+            <strong>Tip:</strong> Double-click any shaded corridor polygon on the map to jump directly into its full Executive Control Tower view.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: EXECUTIVE CONTROL TOWER (PLAIN-ENGLISH + HOVER TOOLTIPS)       -->
+    <!-- ===================================================================== -->
+    <section id="panel-dashboard" class="hidden space-y-4">
+      <!-- City-Wide KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span>SF Corridors Monitored</span>
+            <span class="tip text-slate-400 font-bold">ⓘ<span class="tip-box">Covers all 10 official San Francisco commercial corridors published by the City, isolated from shared lab tables.</span></span>
+          </div>
+          <div id="cw-corridors" class="text-xl font-bold text-slate-900 mt-1">10 corridors</div>
+          <div id="cw-biz" class="text-xs text-slate-500 mt-0.5">Loading citywide counts...</div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span>At-Risk Independent Shops</span>
+            <span class="tip text-slate-400 font-bold">ⓘ<span class="tip-box">Local micro-businesses heavily reliant on one nearby workplace hub. National chains, parking operators, and enterprise tech firms are excluded automatically.</span></span>
+          </div>
+          <div id="cw-risk" class="text-xl font-bold text-rose-700 mt-1">--</div>
+          <div id="cw-excluded" class="text-xs text-slate-500 mt-0.5">-- chains/corps filtered out</div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span>Projected 6-Mo Closures</span>
+            <span class="tip text-slate-400 font-bold">ⓘ<span class="tip-box">City-wide macro turnover projection using BigQuery AI.FORECAST (TimesFM 2.0) after stripping out June 30 &amp; Dec 31 tax-renewal administrative purges. Used to size relief reserves.</span></span>
+          </div>
+          <div id="cw-forecast" class="text-xl font-bold text-amber-700 mt-1">--</div>
+          <div class="text-xs text-slate-500 mt-0.5">Cleaned of tax-purge spikes</div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span>Logged Grant Decisions</span>
+            <span class="tip text-slate-400 font-bold">ⓘ<span class="tip-box">Every AI Grant Memo is saved to an immutable BigQuery audit ledger with winner, runner-up, excluded chains, and officer Approve/Override sign-off.</span></span>
+          </div>
+          <div id="kpi-audit-cnt" class="text-xl font-bold text-blue-700 mt-1">--</div>
+          <div class="text-xs text-slate-500 mt-0.5">Immutable BigQuery audit trail</div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span>AI Oversight Events</span>
+            <span class="tip text-slate-400 font-bold">ⓘ<span class="tip-box">Every AI reasoning step and BigQuery tool call is streamed to Cloud Trace and BigQuery Agent Analytics for full transparency.</span></span>
+          </div>
+          <div id="kpi-tel-cnt" class="text-xl font-bold text-emerald-700 mt-1">--</div>
+          <div class="text-xs text-slate-500 mt-0.5">Live Cloud Trace + BQ Analytics</div>
+        </div>
+      </div>
+
+      <!-- 10-Corridor Portfolio Matrix -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Neighborhood Comparison Across San Francisco (Click Any Row to Drill Down)</h2>
+            <p class="text-xs text-slate-500">Hover any metric header or confidence badge for plain-English explanations</p>
+          </div>
+          <button onclick="setTab('map')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 font-medium">🗺 View on SF Map</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 text-left">
+                <th class="py-1.5 pr-2">Neighborhood</th>
+                <th class="py-1.5 pr-2 text-right">Local Businesses</th>
+                <th class="py-1.5 pr-2 text-right">
+                  <span class="tip">At-Risk Local Shops ⓘ<span class="tip-box">Count of Critical + High-risk independent small businesses whose supply chain is concentrated on one nearby workplace hub.</span></span>
+                </th>
+                <th class="py-1.5 pr-2 text-right">
+                  <span class="tip">Poverty Rate ⓘ<span class="tip-box">Average U.S. Census ACS neighborhood poverty rate across the corridor's tracts. Used to audit equity — race/ethnicity is never used for ranking.</span></span>
+                </th>
+                <th class="py-1.5 pr-2 text-right">
+                  <span class="tip">Projected 6-Mo Closures ⓘ<span class="tip-box">Expected organic closures over the next 6 months (excluding June 30 / Dec 31 tax-office batch purges) to help size relief reserves.</span></span>
+                </th>
+                <th class="py-1.5 pr-2 text-right">
+                  <span class="tip">Forecast Confidence ⓘ<span class="tip-box">Plain-English reliability grade from a 6-month historical backtest (AI.EVALUATE MASE). "High Confidence" means the AI forecast beat naive seasonal baselines by 25%–73%.</span></span>
+                </th>
+                <th class="py-1.5 pr-2 text-right">SBA Loans</th>
+                <th class="py-1.5 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="citywide-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Active Drill-Down Banner -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-blue-950 text-white text-xs">
+        <div>
+          <span class="uppercase tracking-wider text-blue-300 font-semibold mr-2">Viewing Neighborhood:</span>
+          <span id="drill-title" class="text-sm font-bold">Central Market</span>
+          <span id="drill-meta" class="ml-2 text-blue-200"></span>
+        </div>
+        <button onclick="setTab('workbench')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold">Open Grant Advisor &amp; Cascade →</button>
+      </div>
+
+      <!-- Row 1: Reserve-Sizing Forecast Chart (Interactive Hover!) + Top Workplace Hubs (Human-Readable!) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2 relative">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Relief Reserve Sizing — 6-Month Closure Projection</h2>
+              <p id="purge-note" class="text-xs text-slate-500">Glide your mouse across the chart to see monthly takeaways and reserve guidance</p>
+            </div>
+            <span id="mase-badge" class="tip font-medium text-xs px-2.5 py-0.5 rounded-full border">
+              <span id="mase-badge-text">High Confidence</span>
+              <span id="mase-badge-tip" class="tip-box">Backtest details loading...</span>
+            </span>
+          </div>
+
+          <!-- Interactive Forecast Chart Container + Floating Hover Card -->
+          <div class="relative w-full overflow-x-auto">
+            <svg id="forecast-svg" viewBox="0 0 700 220" class="w-full min-w-[500px] h-auto select-none"></svg>
+            <div id="fc-tooltip" class="hidden pointer-events-none absolute top-2 left-12 bg-slate-900/95 text-white rounded-lg px-3 py-2 text-xs shadow-lg border border-slate-700 max-w-[300px] z-20"></div>
+          </div>
+
+          <div id="fc-takeaway-strip" class="text-xs text-slate-700 bg-blue-50/70 border border-blue-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <span><strong>Hover any month</strong> on the chart to inspect exact numbers, 90% confidence range, and whether projected churn exceeds the corridor's baseline.</span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Largest Workplace Hubs (Blast-Radius Watchlist)</h2>
+              <p class="text-xs text-slate-500">
+                Labeled by nearest street landmark
+                <span class="tip text-blue-600 font-medium underline ml-1">Why landmark?<span class="tip-box">U.S. Census LEHD publishes exact job counts by city block — never by private company name. We label each block with its closest real street address &amp; landmark business so officers know the exact corner.</span></span>
+              </p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 text-left">
+                  <th class="py-1.5">Workplace Hub Location</th>
+                  <th class="py-1.5 text-right">Jobs</th>
+                  <th class="py-1.5 text-right">Nearby Shops</th>
+                  <th class="py-1.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="anchors-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Proactive Early-Warning Local Shops Watchlist -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Independent Local Shops Most Vulnerable to a Single Employer Leaving (<span id="ew-corr-label">Central Market</span>)</h2>
+            <p class="text-xs text-slate-500">Proactive outreach list <strong>before</strong> a closure is announced — click <strong>Draft Outreach</strong> to check SBA loans and prepare a relief brief</p>
+          </div>
+          <span id="kpi-ew-excluded" class="text-xs font-mono text-slate-500">-- chains/corps excluded</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 text-left">
+                <th class="py-1.5 pr-2">Priority</th>
+                <th class="py-1.5 pr-2">Local Business &amp; Address</th>
+                <th class="py-1.5 pr-2">Top Workplace Hub Dependency</th>
+                <th class="py-1.5 pr-2">
+                  <span class="tip">Exposure Share ⓘ<span class="tip-box">Percentage of this supplier's local corridor buyers that depend on that single workplace hub for foot traffic.</span></span>
+                </th>
+                <th class="py-1.5 pr-2">
+                  <span class="tip">Hidden Upstream? ⓘ<span class="tip-box">"Hidden Upstream" means zero direct foot traffic from the closing hub — this business would be missed by a street-level walk-through.</span></span>
+                </th>
+                <th class="py-1.5 pr-2">Neighborhood Poverty</th>
+                <th class="py-1.5 text-right">Proactive Action</th>
+              </tr>
+            </thead>
+            <tbody id="watchlist-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Quick link to Dedicated Governance & Access Tab -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <span class="font-bold text-slate-900">Need to Approve/Override Grants, Inspect User Group Thresholds, or View AI Audit Logs?</span>
+          <span class="text-slate-500 ml-1">Open our dedicated Governance &amp; Access Control workspace.</span>
+        </div>
+        <button onclick="setTab('governance')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Open Governance &amp; Access →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: RELIEF WORKBENCH, RIPPLE HEAT MAP & STREAMING AI ADVISOR       -->
+    <!-- ===================================================================== -->
+    <section id="panel-workbench" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-2 font-medium text-slate-700">
+              Closing Workplace Hub:
+              <select id="anchor-select" onchange="loadCascade()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-xs min-w-[290px] max-w-[430px]"></select>
+            </label>
+            <label class="tip flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
+              <input id="corp-toggle" type="checkbox" checked onchange="loadCascade()" class="accent-blue-600" />
+              <span>Exclude Chains &amp; Large Corps</span>
+              <span class="tip-box">Keeps large chains, parking companies, and tech firms inside the supply graph so shock propagation stays accurate, while preventing them from receiving small-business relief grants.</span>
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="loadCascade()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium">Refresh Cascade</button>
+            <button onclick="runScenario('memo')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">📋 Generate Friday Grant Memo</button>
+          </div>
+        </div>
+
+        <!-- Live What-If Budget Slider + RBAC Escalation Indicator -->
+        <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+            <span class="font-semibold text-slate-700">What-If Relief Budget:</span>
+            <input id="budget-slider" type="range" min="10000" max="100000" step="5000" value="50000" oninput="onBudgetSlide(this.value)" onchange="loadCascade()" class="w-44 sm:w-56 accent-blue-600" />
+            <input id="budget-input" type="number" value="50000" step="5000" min="5000" max="250000" onchange="onBudgetInput(this.value)" class="w-24 border border-slate-300 rounded-lg px-2 py-1 font-mono font-bold text-xs text-blue-700" />
+            <span id="budget-split-hint" class="text-slate-500">Tiered 3-way avg: $16,667 · 5-way micro-grants: $10,000 each</span>
+          </div>
+          <span id="budget-rbac-pill" class="px-2.5 py-1 rounded-full font-medium text-[11px] bg-amber-50 text-amber-900 border border-amber-200">
+            ⚠️ $50,000 exceeds Grant Officer cap ($25k) — Requires OEWD Director Sign-Off
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left: Cascade Graph / Street-Level Ripple Heat Map + Eligible Local Shops -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Hidden Supply-Chain Ripple Effect (Up to 3 Hops Upstream)</h2>
+                <p id="gql-pattern-label" class="text-xs text-slate-500">Toggle between Supply Graph and Street-Level Ripple Heat Map</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-xs">
+                  <button id="viz-graph-btn" onclick="setCascadeViz('graph')" class="px-2.5 py-1 rounded-md font-semibold bg-slate-900 text-white">Supply Graph</button>
+                  <button id="viz-heat-btn" onclick="setCascadeViz('heat')" class="px-2.5 py-1 rounded-md font-medium text-slate-700">🔥 Ripple Heat Map</button>
+                </div>
+                <span id="cascade-status-pill" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Loading...</span>
+              </div>
+            </div>
+
+            <!-- View A: SVG Supply Chain Graph -->
+            <div id="viz-graph-pane" class="w-full overflow-x-auto border border-slate-100 rounded-lg bg-slate-50/70 p-2">
+              <svg id="workbench-svg" viewBox="0 0 740 250" class="w-full min-w-[580px] h-auto"></svg>
+            </div>
+
+            <!-- View B: Street-Level Ripple Heat Map (Hidden Supplier Impact + Resident Demographics) -->
+            <div id="viz-heat-pane" class="hidden space-y-2">
+              <div id="ripple-heat-map" class="w-full h-[300px] rounded-lg border border-slate-200 z-0"></div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 px-1">
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span> Closing Workplace Hub</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span> Direct Nearby Shops</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span> Hidden Upstream Suppliers (click pin for neighborhood resident profile!)</span>
+                </div>
+                <span class="italic text-slate-400">Note: Per-business employee counts are not published in US public data; heat intensity reflects exposed worker-visits &amp; fragility.</span>
+              </div>
+            </div>
+
+            <div id="anti-centrality-box" class="text-xs p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-950"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Direct Nearby Shops vs. Hidden Suppliers — Relief Strategy</h3>
+                <p class="text-[11px] text-slate-500">Grants don't have to go to only one layer — compare Direct Storefront Relief, Hidden Upstream Bottlenecks, or a Blended Split.</p>
+              </div>
+              <span class="tip text-xs text-slate-500">How is each layer scored? ⓘ<span class="tip-box"><strong>Direct Shops:</strong> Exposed weekday worker-visits × single-hub footfall reliance × neighborhood poverty (×1.25 if SBA charge-off history).<br/><strong>Hidden Suppliers:</strong> Exposed footfall × supply link strength ÷ hops × buyer concentration × neighborhood poverty. Corporate chains are excluded from both.</span></span>
+            </div>
+
+            <!-- Relief Strategy Selector -->
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <button id="strat-blended" onclick="setReliefStrategy('blended')" class="px-2.5 py-1.5 rounded-lg font-semibold bg-blue-600 text-white">⚖️ Blended Split (60/40)</button>
+              <button id="strat-direct" onclick="setReliefStrategy('direct_only')" class="px-2.5 py-1.5 rounded-lg font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">🏪 Direct Nearby Shops Only</button>
+              <button id="strat-upstream" onclick="setReliefStrategy('upstream_only')" class="px-2.5 py-1.5 rounded-lg font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">🏭 Hidden Suppliers Only</button>
+            </div>
+
+            <!-- Dynamic Policy Recommendation & Live Dollar Allocation Box -->
+            <div id="strategy-summary-box" class="p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-xs space-y-2">
+              <div id="strategy-headline" class="font-bold text-slate-900">Loading relief strategy recommendation...</div>
+              <div id="strategy-rationale" class="text-slate-700 leading-relaxed"></div>
+              <div id="strategy-awards" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+            </div>
+
+            <!-- View 1: Side-by-Side Blended Comparison -->
+            <div id="candidates-blended-view" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div class="rounded-lg border border-sky-200 bg-sky-50/40 p-2.5 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-sky-900">🏪 Direct Nearby Shops (Immediate Impact)</span>
+                  <span id="blended-dir-share" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-semibold">40%</span>
+                </div>
+                <div id="blended-direct-list" class="space-y-1.5"></div>
+              </div>
+              <div class="rounded-lg border border-emerald-200 bg-emerald-50/40 p-2.5 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-emerald-900">🏭 Hidden Upstream Suppliers (Contagion Stop)</span>
+                  <span id="blended-up-share" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">60%</span>
+                </div>
+                <div id="blended-upstream-list" class="space-y-1.5"></div>
+              </div>
+            </div>
+
+            <!-- View 2: Full Hidden Upstream Table -->
+            <div id="candidates-upstream-view" class="hidden overflow-x-auto">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500 text-left">
+                    <th class="py-1.5 pr-2">Rank</th>
+                    <th class="py-1.5 pr-2">Hidden Local Supplier</th>
+                    <th class="py-1.5 pr-2">Visibility</th>
+                    <th class="py-1.5 pr-2">Buyers Hit</th>
+                    <th class="py-1.5 pr-2">Poverty</th>
+                    <th class="py-1.5 text-right">Fragility Score</th>
+                  </tr>
+                </thead>
+                <tbody id="eligible-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+
+            <!-- View 3: Full Direct Nearby Storefronts Table -->
+            <div id="candidates-direct-view" class="hidden overflow-x-auto">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500 text-left">
+                    <th class="py-1.5 pr-2">Rank</th>
+                    <th class="py-1.5 pr-2">Direct Nearby Shop</th>
+                    <th class="py-1.5 pr-2">Worker-Visits</th>
+                    <th class="py-1.5 pr-2">Single-Hub Reliance</th>
+                    <th class="py-1.5 pr-2">Poverty</th>
+                    <th class="py-1.5 text-right">Direct Score</th>
+                  </tr>
+                </thead>
+                <tbody id="direct-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+
+            <div id="filtered-footnote" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Right: AI Grant Advisor with Hover-Explained Question Chips -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col h-[780px]">
+          <div class="p-3.5 border-b border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">AI Grant Advisor</h2>
+                <p class="text-xs text-slate-500">Click a starter question below — hover any chip to see what data it checks</p>
+              </div>
+              <button onclick="toggleQuestionGuide()" class="text-[11px] px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-medium">💡 More Questions</button>
+            </div>
+
+            <!-- Hover-Explained Quick Question Chips -->
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <button onclick="runScenario('memo')" class="tip px-2.5 py-1 rounded-md bg-blue-600 text-white hover:bg-blue-700 font-medium">
+                📋 Friday Grant Memo
+                <span class="tip-box">Runs the full 3-hop supply cascade + equity/bias audit, saves an official Tracking ID to BigQuery, and drafts the 7-part Grant Memo.</span>
+              </button>
+              <button onclick="runScenario('blended')" class="tip px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100 font-medium">
+                ⚖️ Direct vs. Hidden split
+                <span class="tip-box">Debates whether relief funds should go to Direct Nearby Shops, Hidden Upstream Suppliers, or a 60/40 Blended Portfolio for this specific closing hub.</span>
+              </button>
+              <button onclick="runScenario('hub')" class="tip px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200">
+                🛑 Why not biggest hub?
+                <span class="tip-box">Shows why our agent avoids blindly funding the most connected business (e.g., resilient giant hubs or enterprise tech) and instead targets fragile independents.</span>
+              </button>
+              <button onclick="runScenario('unapplied')" class="tip px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200">
+                🔍 Hidden suppliers?
+                <span class="tip-box">Finds upstream local suppliers with zero direct foot traffic from the closing hub — businesses that never applied and don't realize orders are dropping.</span>
+              </button>
+              <button onclick="runScenario('split5')" class="tip px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200">
+                ⚖️ Split into 5 grants?
+                <span class="tip-box">Compares 1 large grant vs. 3 tiered vs. 5 equal micro-grants, stating explicit survival-probability assumptions and neighborhood equity trade-offs.</span>
+              </button>
+              <button onclick="runScenario('sba')" class="tip px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200">
+                🏦 Check SBA loans
+                <span class="tip-box">Queries real federal SBA 7(a) FOIA loan records and historical charge-offs via Google Managed BigQuery MCP.</span>
+              </button>
+              <button onclick="runScenario('reserve')" class="tip px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200">
+                📈 Reserve forecast
+                <span class="tip-box">Reviews our de-purged 6-month closure projection (TimesFM 2.0) and fastest-churning industries to size next quarter's relief fund.</span>
+              </button>
+            </div>
+
+            <!-- Expandable Question Guide -->
+            <div id="question-guide" class="hidden p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] space-y-1.5">
+              <div class="font-semibold text-slate-700">Click any guided prompt to ask the AI Advisor:</div>
+              <button onclick="askCustom('Compare Chinatown and Central Market: where should OEWD reserve more emergency micro-grant funding over the next 6 months, and which neighborhoods have the highest poverty need?')" class="block w-full text-left px-2 py-1 rounded hover:bg-white text-blue-700">• "Compare Chinatown vs. Central Market reserve needs &amp; poverty."</button>
+              <button onclick="askCustom('Explain in plain English which parts of your evidence are measured government data versus modeled estimates, and whether your recommendations over-favor restaurants.')" class="block w-full text-left px-2 py-1 rounded hover:bg-white text-blue-700">• "Which data is real vs. modeled, and is there restaurant bias?"</button>
+              <button onclick="askCustom('Test what happens if an invalid or non-existent employer block 999999999999999 closes.')" class="block w-full text-left px-2 py-1 rounded hover:bg-white text-blue-700">• "Test graceful refusal on an invalid block ID (999999999999999)."</button>
+            </div>
+          </div>
+
+          <div id="chat-log" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs bg-slate-50/50">
+            <div class="p-3 rounded-lg bg-white border border-slate-200 text-slate-600 leading-relaxed">
+              Welcome! Pick a neighborhood and closing workplace hub on the left, or click any starter question above. Every formal Grant Memo automatically records an auditable Tracking ID in BigQuery.
+            </div>
+          </div>
+
+          <form onsubmit="sendChat(event)" class="p-3 border-t border-slate-200 flex gap-2">
+            <input id="chat-input" type="text" placeholder="Ask a plain-English question about any SF neighborhood..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button id="send-btn" type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50">Send</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: DEDICATED GOVERNANCE, USER GROUPS & ACCESS CONTROL             -->
+    <!-- ===================================================================== -->
+    <section id="panel-governance" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">User Groups, Allowed Activities &amp; Server-Enforced Grant Thresholds</h2>
+            <p class="text-xs text-slate-500">All approval rules are enforced server-side in FastAPI against BigQuery (<code class="bg-slate-100 px-1 rounded">X-Officer-Role</code>) — never trusted from the browser.</p>
+          </div>
+          <span id="gov-active-role-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">Active Role: Grant Officer (≤ $25,000)</span>
+        </div>
+
+        <!-- 3 Role Cards -->
+        <div id="rbac-cards" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+
+        <!-- Live Policy Simulator -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="font-bold text-slate-800">🧪 Live Policy Tester:</span>
+            <span>Test active role approving</span>
+            <input id="sim-amt" type="number" value="50000" step="5000" min="1000" max="300000" class="w-24 border border-slate-300 rounded-lg px-2 py-1 font-mono bg-white" />
+            <button onclick="runRbacSimulator()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-700 text-white font-semibold">Test Server Rule</button>
+          </div>
+          <div id="sim-result" class="font-medium text-slate-600">Try $50,000 as Grant Officer (403) vs. OEWD Director (200).</div>
+        </div>
+      </div>
+
+      <!-- Audit Ledger + ADK Observability Telemetry -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Immutable Grant Decision Audit Ledger</h2>
+              <p class="text-xs text-slate-500">Approve or override AI-proposed Grant Memos — persists <code class="bg-slate-100 px-1 rounded">approved_by_role</code> &amp; <code class="bg-slate-100 px-1 rounded">approved_amount_usd</code> in BigQuery.</p>
+            </div>
+            <button onclick="loadDashboard()" class="text-xs px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200">Refresh</button>
+          </div>
+          <div id="rbac-banner" class="hidden text-xs px-3 py-2 rounded-lg border font-medium"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 text-left">
+                  <th class="py-1.5 pr-2">Tracking ID &amp; Time</th>
+                  <th class="py-1.5 pr-2">Neighborhood</th>
+                  <th class="py-1.5 pr-2">Proposed / Runner-Up</th>
+                  <th class="py-1.5 pr-2">Status &amp; Role</th>
+                  <th class="py-1.5 text-right">Approved $ &amp; Sign-Off</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
+          <h2 class="text-sm font-bold text-slate-900">AI Observability &amp; Tool Telemetry</h2>
+          <p class="text-xs text-slate-500">Live execution events streamed from ADK to BigQuery Analytics + Cloud Trace</p>
+          <div id="telemetry-list" class="space-y-1.5 text-xs pt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: 1-MINUTE OVERVIEW & TECHNICAL ARCHITECTURE                     -->
+    <!-- ===================================================================== -->
+    <section id="panel-overview" class="hidden space-y-5">
+      <!-- Hero Problem Statement -->
+      <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-sm border border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Agents for Impact 2026 · Challenge 3 · Anchor Closure Track</span>
+            <h2 class="text-xl sm:text-2xl font-bold mt-1">Seeing the Invisible Supply-Chain Ripple Before Main Street Collapses</h2>
+          </div>
+          <div class="flex gap-2 text-xs">
+            <button onclick="setTab('map')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold">Explore SF Map →</button>
+            <button onclick="setTab('workbench')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold">Launch Grant Advisor →</button>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-300 leading-relaxed max-w-4xl">
+          When a major San Francisco office block loses 4,000+ workers, city relief programs see the cafés and delis on that block—but remain blind to the <strong class="text-white">upstream local bakeries, coffee roasters, and neighborhood suppliers 1 to 3 hops away</strong> whose orders vanish silently weeks later. None of those upstream shops apply in time. With scarce relief dollars (e.g., $50,000), ranking applicants by raw distress or raw connections either misses hidden cascades or wastes grants on resilient hubs and corporate chains.
+          <strong class="text-emerald-300">We built an AI-powered City-Wide Resilience Control Tower across all 10 SF commercial corridors</strong> that traverses multi-hop supply graphs, separates fragile independent micro-businesses from corporate chains, audits equity &amp; structural bias, and drafts an auditable 7-part Grant Memo an officer can sign Friday.
+        </p>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs">
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+            <div class="text-slate-400">City-Wide Coverage</div>
+            <div class="text-lg font-bold text-white mt-0.5">10 SF Corridors</div>
+            <div class="text-slate-400">1,821 real shops · 43 tracts</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+            <div class="text-slate-400">Graph Differentiator</div>
+            <div class="text-lg font-bold text-blue-400 mt-0.5">2-Phase Multi-Hop GQL</div>
+            <div class="text-slate-400">Forward Footfall → Backward Supplies {1,3}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+            <div class="text-slate-400">Forecasting Rigor</div>
+            <div class="text-lg font-bold text-amber-400 mt-0.5">9 / 10 High Confidence</div>
+            <div class="text-slate-400">De-purged TimesFM 2.0 (33% TTX batch removed)</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+            <div class="text-slate-400">Governance &amp; Isolation</div>
+            <div class="text-lg font-bold text-emerald-400 mt-0.5">100% Auditable</div>
+            <div class="text-slate-400">BQ Audit Ledger + Cloud Trace + Isolated v1</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagram 1: Data Components & Real-vs-Modeled Provenance -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">1. Data Components &amp; Provenance (What Is Real vs. Modeled)</h3>
+            <p class="text-xs text-slate-500">Every source is Public Domain / US Government FOIA — transparent separation of measured data, modeled edges, and the spatial/ID engineering gaps we closed.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-600 inline-block"></span> Measured Real Data</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-600 inline-block"></span> Modeled Edge (Disclosed)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-blue-100 border border-blue-600 inline-block"></span> Engineering Gap Solved</span>
+          </div>
+        </div>
+
+        <div class="w-full overflow-x-auto rounded-xl bg-slate-950 p-4 border border-slate-800">
+          <svg viewBox="0 0 920 270" class="w-full min-w-[740px] h-auto" role="img" aria-label="Data Components and Lineage Diagram">
+            <defs>
+              <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#10b981"/></marker>
+              <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#f59e0b"/></marker>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#38bdf8"/></marker>
+            </defs>
+
+            <!-- Top Real Join: employer_blocks -> tract_demographics -->
+            <path d="M 155 48 C 340 6, 560 6, 735 48" fill="none" stroke="#10b981" stroke-width="1.6" marker-end="url(#arr-green)"/>
+            <text x="450" y="18" text-anchor="middle" fill="#6ee7b7" font-size="12">tract FIPS key (real Census join)</text>
+
+            <!-- Modeled Footfall Edge: employer_blocks -> businesses -->
+            <line x1="255" y1="80" x2="342" y2="80" stroke="#f59e0b" stroke-width="2" marker-end="url(#arr-orange)"/>
+            <text x="298" y="71" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="600">DrawsFootfall</text>
+            <text x="298" y="96" text-anchor="middle" fill="#fcd34d" font-size="11">(modeled split)</text>
+
+            <!-- Modeled Supplies Self-Loop on businesses -->
+            <path d="M 410 118 C 390 165, 510 165, 490 118" fill="none" stroke="#f59e0b" stroke-width="2" marker-end="url(#arr-orange)"/>
+            <text x="450" y="170" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="600">Supplies {1,3} (BEA intensity × walking distance)</text>
+
+            <!-- Real Join: businesses -> borrowed_from -->
+            <path d="M 380 118 L 380 215 L 258 215" fill="none" stroke="#10b981" stroke-width="1.6" marker-end="url(#arr-green)"/>
+            <text x="318" y="206" text-anchor="middle" fill="#6ee7b7" font-size="11">real SBA FOIA match</text>
+
+            <!-- Solved Spatial Join: businesses -> ST_DISTANCE -> tract_demographics -->
+            <path d="M 530 118 L 530 215 L 615 215" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-blue)"/>
+            <path d="M 760 182 L 760 120" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-blue)"/>
+
+            <!-- Node: employer_blocks -->
+            <rect x="25" y="48" width="230" height="68" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="1.8"/>
+            <text x="140" y="74" text-anchor="middle" fill="#ecfdf5" font-size="13" font-weight="700">employer_blocks</text>
+            <text x="140" y="94" text-anchor="middle" fill="#a7f3d0" font-size="12">LEHD real job counts (10 corridors)</text>
+            <text x="140" y="109" text-anchor="middle" fill="#6ee7b7" font-size="11">Key: corridor_block_id + landmark label</text>
+
+            <!-- Node: businesses -->
+            <rect x="345" y="48" width="220" height="68" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="1.8"/>
+            <text x="455" y="74" text-anchor="middle" fill="#ecfdf5" font-size="13" font-weight="700">businesses (1,821)</text>
+            <text x="455" y="94" text-anchor="middle" fill="#a7f3d0" font-size="12">SF Registry (PDDL) · NAICS · lat/lon</text>
+            <text x="455" y="109" text-anchor="middle" fill="#6ee7b7" font-size="11">Prefixed cm:..wp: (0 ID collisions)</text>
+
+            <!-- Node: tract_demographics -->
+            <rect x="650" y="48" width="240" height="68" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="1.8"/>
+            <text x="770" y="74" text-anchor="middle" fill="#ecfdf5" font-size="13" font-weight="700">tract_demographics (43)</text>
+            <text x="770" y="94" text-anchor="middle" fill="#a7f3d0" font-size="12">ACS poverty, no-vehicle, assistance</text>
+            <text x="770" y="109" text-anchor="middle" fill="#6ee7b7" font-size="11">Post-hoc equity audit (no race input)</text>
+
+            <!-- Node: borrowed_from + PDDL closures -->
+            <rect x="25" y="182" width="230" height="68" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="1.8"/>
+            <text x="140" y="206" text-anchor="middle" fill="#ecfdf5" font-size="13" font-weight="700">SBA 7(a) + PDDL Closures</text>
+            <text x="140" y="225" text-anchor="middle" fill="#a7f3d0" font-size="12">37 SBA loans + 10,233 closures (2018–26)</text>
+            <text x="140" y="241" text-anchor="middle" fill="#6ee7b7" font-size="11">De-purged of June 30 / Dec 31 TTX batches</text>
+
+            <!-- Node: Solved Engineering Layer -->
+            <rect x="618" y="182" width="272" height="68" rx="10" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="5 3"/>
+            <text x="754" y="206" text-anchor="middle" fill="#e0f2fe" font-size="13" font-weight="700">Solved: Spatial &amp; GIS Join Layer</text>
+            <text x="754" y="225" text-anchor="middle" fill="#bae6fd" font-size="12">ST_DISTANCE → tracts &amp; street landmarks</text>
+            <text x="754" y="241" text-anchor="middle" fill="#7dd3fc" font-size="11">ST_CONVEXHULL → 10 live SF Map polygons</text>
+          </svg>
+        </div>
+
+        <!-- Compact Data Dictionary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900">1. SF Business Registry (Real · PDDL)</div>
+            <p class="text-slate-600 mt-1">1,821 active storefronts across 10 official SF corridors with names, addresses, lat/lon, and 6-digit NAICS codes. Prefixed (`cm:`, `ct:`, …) to eliminate 173+ cross-corridor ID collisions.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900">2. Census LEHD &amp; ACS Tracts (Real · US Gov)</div>
+            <p class="text-slate-600 mt-1">Real block-level job counts (what "closes" in anchor scenarios) plus 43 linked census tracts with poverty, no-vehicle, and assistance rates for equity auditing.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900">3. BEA Supply &amp; Footfall (Modeled · Disclosed)</div>
+            <p class="text-slate-600 mt-1">Federal BEA industry purchase rates are measured; assigning them to specific walking-distance pairs (`Supplies`) and splitting block workers (`DrawsFootfall`) is modeled and disclosed in every memo.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900">4. SBA 7(a) FOIA Loans (Real Ground Truth)</div>
+            <p class="text-slate-600 mt-1">37 matched bank loans across our 10 corridors including lender names, approved amounts, and real charge-off indicators—queried live via Google Managed BigQuery MCP.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900">5. De-Purged SF Closures (Real · 2018–2026)</div>
+            <p class="text-slate-600 mt-1">10,233 historical closed locations from SF Open Data. We caught and removed 33% administrative June 30 / Dec 31 tax-renewal batch purges, boosting 9/10 corridors to High Confidence `AI.FORECAST`.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900">6. Audit &amp; Telemetry Ledger (Governance)</div>
+            <p class="text-slate-600 mt-1">Immutable `grant_recommendation_audit` table (tracking IDs, excluded chains, Approve/Override sign-off) + `a4i_anchor_v1_analytics` streaming every LLM &amp; tool span.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagram 2: Exact GCP Build Architecture -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">2. End-to-End Google Cloud Build Architecture</h3>
+          <p class="text-xs text-slate-500">Single warm Cloud Run container hosting our 4-tab Control Tower, ADK Web Dev UI, and A2A protocol — backed by BigQuery Property Graph, Managed BigQuery MCP, TimesFM 2.0, and Cloud Trace.</p>
+        </div>
+
+        <div class="w-full overflow-x-auto rounded-xl bg-slate-950 p-4 border border-slate-800">
+          <svg viewBox="0 0 920 355" class="w-full min-w-[740px] h-auto" role="img" aria-label="GCP Build Architecture Diagram">
+            <defs>
+              <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#94a3b8"/></marker>
+              <marker id="ap" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#818cf8"/></marker>
+              <marker id="ac" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#34d399"/></marker>
+            </defs>
+
+            <!-- Top: User Surfaces -->
+            <rect x="275" y="14" width="370" height="54" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+            <text x="460" y="37" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Grant Officer Control Tower (/workbench)</text>
+            <text x="460" y="55" text-anchor="middle" fill="#94a3b8" font-size="11">SF GIS Map · Early-Warning · Grant Advisor · ADK Web (/dev-ui) · A2A</text>
+
+            <line x1="460" y1="68" x2="460" y2="96" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#ag)"/>
+
+            <!-- Middle: Cloud Run + ADK + Gemini -->
+            <rect x="245" y="98" width="430" height="62" rx="10" fill="#312e81" stroke="#818cf8" stroke-width="2"/>
+            <text x="460" y="123" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700">ADK Python Agent + Gemini 3.6 Flash</text>
+            <text x="460" y="144" text-anchor="middle" fill="#c7d2fe" font-size="12">Cloud Run (anchor-relief-v1 · min-instances=1 · timeout=3600s)</text>
+
+            <!-- Right output: 7-Part Grant Memo + Audit -->
+            <line x1="675" y1="129" x2="725" y2="129" stroke="#34d399" stroke-width="1.8" marker-end="url(#ac)"/>
+            <rect x="728" y="98" width="174" height="62" rx="10" fill="#064e3b" stroke="#34d399" stroke-width="1.6"/>
+            <text x="815" y="122" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">7-Part Grant Memo</text>
+            <text x="815" y="140" text-anchor="middle" fill="#a7f3d0" font-size="11">Shown paths + Audit ID</text>
+            <text x="815" y="153" text-anchor="middle" fill="#6ee7b7" font-size="10">Approve / Override UI</text>
+
+            <!-- Left input: Observability -->
+            <line x1="245" y1="129" x2="195" y2="129" stroke="#818cf8" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#ap)"/>
+            <rect x="18" y="98" width="174" height="62" rx="10" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5"/>
+            <text x="105" y="121" text-anchor="middle" fill="#e0e7ff" font-size="12" font-weight="700">Live Observability</text>
+            <text x="105" y="139" text-anchor="middle" fill="#a5b4fc" font-size="11">Cloud Trace (OTel)</text>
+            <text x="105" y="153" text-anchor="middle" fill="#a5b4fc" font-size="10">BQ Agent Analytics</text>
+
+            <!-- Two Tool Lanes -->
+            <path d="M 380 160 L 295 190" fill="none" stroke="#818cf8" stroke-width="1.8" marker-end="url(#ap)"/>
+            <path d="M 540 160 L 625 190" fill="none" stroke="#818cf8" stroke-width="1.8" marker-end="url(#ap)"/>
+
+            <rect x="125" y="192" width="310" height="58" rx="10" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.6"/>
+            <text x="280" y="215" text-anchor="middle" fill="#eff6ff" font-size="13" font-weight="700">4 Custom Python ADK Tools</text>
+            <text x="280" y="234" text-anchor="middle" fill="#bfdbfe" font-size="11">GQL Cascade · Fragility/Corp Filter · Equity Audit · Logger</text>
+
+            <rect x="485" y="192" width="310" height="58" rx="10" fill="#164e63" stroke="#22d3ee" stroke-width="1.6"/>
+            <text x="640" y="215" text-anchor="middle" fill="#ecfeff" font-size="13" font-weight="700">Google Managed BigQuery MCP</text>
+            <text x="640" y="234" text-anchor="middle" fill="#a5f3fc" font-size="11">bigquery.googleapis.com/mcp (read-only + table metadata)</text>
+
+            <line x1="280" y1="250" x2="280" y2="275" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#ag)"/>
+            <line x1="640" y1="250" x2="640" y2="275" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#ag)"/>
+
+            <!-- Bottom: Isolated BigQuery Platform -->
+            <rect x="40" y="276" width="840" height="72" rx="12" fill="#064e3b" stroke="#10b981" stroke-width="2"/>
+            <rect x="60" y="288" width="185" height="44" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.2"/>
+            <text x="152" y="307" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">Property Graph (GQL)</text>
+            <text x="152" y="323" text-anchor="middle" fill="#6ee7b7" font-size="10">corridor_graph · 1..3 hops</text>
+
+            <rect x="260" y="288" width="195" height="44" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.2"/>
+            <text x="357" y="307" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">AI.FORECAST &amp; EVAL</text>
+            <text x="357" y="323" text-anchor="middle" fill="#6ee7b7" font-size="10">TimesFM 2.0 · MASE backtest</text>
+
+            <rect x="470" y="288" width="195" height="44" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.2"/>
+            <text x="567" y="307" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">Materialized + GIS + Audit</text>
+            <text x="567" y="323" text-anchor="middle" fill="#6ee7b7" font-size="10">m_* tables · Glossary · Audit</text>
+
+            <rect x="680" y="288" width="180" height="44" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.2"/>
+            <text x="770" y="307" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">Enterprise Reservation</text>
+            <text x="770" y="323" text-anchor="middle" fill="#6ee7b7" font-size="10">a4i-graph (US · autoscale 50)</text>
+
+            <text x="460" y="344" text-anchor="middle" fill="#a7f3d0" font-size="11" font-weight="600">Isolated BigQuery Datasets: a4i_anchor_v1_raw → a4i_anchor_v1 + a4i_anchor_v1_analytics</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Judge Q&A / Rigor & Judgment Summary -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h3 class="text-base font-bold text-slate-900">3. How We Answer the Core Hackathon &amp; Policy Questions</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-bold text-blue-900">Why NOT fund the biggest hub in the graph?</div>
+            <p class="text-slate-700 leading-relaxed">Our Fragility Priority Score weights <strong>direct buyer concentration</strong> and <strong>tract poverty</strong> rather than raw degree. In Central Market, <strong>Tradespace</strong> has 113 corridor buyers (biggest hub), yet only 10% are exposed AND our eligibility guardrail excludes VC/enterprise tech—elevating fragile local independents like <strong>Sour Flour</strong> (27.8% poverty) and <strong>Steel + Lacquer</strong> (70% buyer hit).</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-bold text-blue-900">How do we calculate "At-Risk Local Shops"?</div>
+            <p class="text-slate-700 leading-relaxed">Composite 0–100 score per independent business: <strong>45%</strong> single-hub buyer concentration (what % of buyers vanish if one workplace block closes) + <strong>30%</strong> exposed footfall shock intensity + <strong>25%</strong> neighborhood poverty stress + SBA debt/charge-off flag. National chains, parking corps, and public tech firms are transparently filtered out.</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-bold text-blue-900">What did our Equity &amp; BEA Structural Bias Audit uncover?</div>
+            <p class="text-slate-700 leading-relaxed">Two honest findings: (1) BEA input-output tables generate denser supply edges for food/manufacturing than for personal services/barbers, so officers should reserve a non-graph slice; (2) splitting $50k 3 ways across Central Market drops average recipient tract poverty from <strong>27.8%</strong> (Sour Flour alone) to <strong>14.5%</strong> vs. the <strong>22.8%</strong> corridor baseline.</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-bold text-blue-900">What can this system NOT answer? (Honest Limitations)</div>
+            <p class="text-slate-700 leading-relaxed">No US public dataset publishes small-business <strong>rent arrears, cash reserves, or per-business job counts</strong>, and pair-level supply/footfall links are modeled from BEA/LEHD averages. Our agent explicitly states survival-probability assumptions, counts exposed <em>businesses</em> (not fabricated jobs), and frames TimesFM strictly as macro reserve sizing.</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1 md:col-span-2">
+            <div class="font-bold text-indigo-950">Server-Enforced RBAC &amp; Delegated Grant Authority (Human-in-the-Loop Governance)</div>
+            <p class="text-indigo-900 leading-relaxed">Every approval/override hits FastAPI with role validation against BigQuery (never client-only): <strong>Economic Analyst</strong> (read-only, HTTP 403 on sign-off) · <strong>Grant Officer</strong> (delegated limit ≤ <strong>$25,000</strong>; higher awards return HTTP 403 escalation required) · <strong>OEWD Director</strong> (full authority up to <strong>$250,000</strong> + mandatory written rationale on overrides), persisting <code class="bg-white px-1 rounded">approved_by_role</code> and <code class="bg-white px-1 rounded">approved_amount_usd</code> to the immutable audit ledger.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- ===================================================================== -->
+    <!-- PRINT-READY EXECUTIVE GRANT MEMO MODAL                                -->
+    <!-- ===================================================================== -->
+    <div id="memo-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div id="memo-print-area" class="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between no-print">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">City &amp; County of San Francisco · OEWD</div>
+            <h3 class="text-sm font-bold">Executive Friday Grant Memorandum (Print-Ready)</h3>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold">🖨 Print / Save PDF</button>
+            <button onclick="closeMemoModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700">✕ Close</button>
+          </div>
+        </div>
+        <div id="memo-modal-body" class="p-6 overflow-y-auto text-sm prose-memo space-y-2"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let currentCorridor = 'Central Market';
+    let currentTab = 'map';
+    let currentRole = 'GRANT_OFFICER';
+    let currentMapLens = 'risk';
+    let sessionId = null;
+    let citywideCache = null;
+    let sfMap = null;
+    let mapLayerGroup = null;
+    let baseTileLayer = null;
+    let labelTileLayer = null;
+    let currentBasemap = 'esri';
+    let rippleMap = null;
+    let rippleLayerGroup = null;
+    let currentCascadeViz = 'graph';
+    let lastCascadeData = null;
+    let lastForecastSeries = [];
+    const memoStore = {};
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function renderMarkdown(md) {
+      let html = esc(md);
+      html = html.replace(/```([\s\S]*?)```/g, '<pre>$1</pre>');
+      html = html.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+      html = html.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+      html = html.replace(/^# (.*)$/gm, '<h1>$1</h1>');
+      html = html.replace(/^&gt; (.*)$/gm, '<blockquote>$1</blockquote>');
+      html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+      const lines = html.split('\n');
+      let out = [], inTable = false;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.startsWith('|') && line.endsWith('|')) {
+          const cells = line.slice(1, -1).split('|').map(c => c.trim());
+          if (cells.every(c => /^:?-+:?$/.test(c))) continue;
+          if (!inTable) {
+            out.push('<table><thead><tr>' + cells.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>');
+            inTable = true;
+          } else {
+            out.push('<tr>' + cells.map(c => `<td>${c}</td>`).join('') + '</tr>');
+          }
+        } else {
+          if (inTable) { out.push('</tbody></table>'); inTable = false; }
+          if (line.startsWith('* ') || line.startsWith('- ')) {
+            out.push('<li>' + line.slice(2) + '</li>');
+          } else if (line) {
+            out.push(line.startsWith('<h') || line.startsWith('<pre') || line.startsWith('<blockquote') ? line : '<p>' + line + '</p>');
+          }
+        }
+      }
+      if (inTable) out.push('</tbody></table>');
+      return out.join('\n').replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>').replace(/<\/ul>\s*<ul>/g, '');
+    }
+
+    function toggleQuestionGuide() {
+      document.getElementById('question-guide').classList.toggle('hidden');
+    }
+
+    function askCustom(q) {
+      document.getElementById('question-guide').classList.add('hidden');
+      document.getElementById('chat-input').value = q;
+      sendChat(new Event('submit'));
+    }
+
+    function setRole(role) {
+      currentRole = role;
+      const sel = document.getElementById('role-select');
+      if (sel && sel.value !== role) sel.value = role;
+      const badge = document.getElementById('gov-active-role-badge');
+      const roleLabels = {
+        ANALYST: 'Active Role: Economic Analyst (View Only)',
+        GRANT_OFFICER: 'Active Role: Grant Officer (≤ $25,000)',
+        DIRECTOR: 'Active Role: OEWD Director (≤ $250,000)'
+      };
+      if (badge) badge.textContent = roleLabels[role] || role;
+      const banner = document.getElementById('rbac-banner');
+      if (banner) {
+        const msg = role === 'ANALYST'
+          ? 'Role switched to Economic Analyst (Read-Only): Trying to Approve or Override will trigger a server-side HTTP 403.'
+          : (role === 'GRANT_OFFICER'
+              ? 'Role switched to Grant Officer (≤ $25,000 limit): Proposals above $25,000 require Director escalation (or cap approved $ ≤ 25,000).'
+              : 'Role switched to OEWD Director (Full Authority up to $250,000): Unlocked to approve or override escalated proposals.');
+        banner.className = 'text-xs px-3 py-2 rounded-lg border font-medium bg-indigo-50 border-indigo-200 text-indigo-900';
+        banner.textContent = msg;
+      }
+      updateBudgetRbacPill();
+      renderRbacCards();
+    }
+
+    function onBudgetSlide(val) {
+      document.getElementById('budget-input').value = val;
+      updateBudgetRbacPill();
+      if (lastCascadeData) renderReliefStrategyUI(lastCascadeData);
+    }
+
+    function onBudgetInput(val) {
+      const n = Math.max(5000, Math.min(250000, Number(val) || 50000));
+      document.getElementById('budget-slider').value = Math.min(100000, n);
+      updateBudgetRbacPill();
+      loadCascade();
+    }
+
+    function updateBudgetRbacPill() {
+      const budget = Number(document.getElementById('budget-input')?.value || 50000);
+      const hint = document.getElementById('budget-split-hint');
+      if (hint) {
+        hint.textContent = `Tiered 3-way avg: $${Math.round(budget/3).toLocaleString()} · 5-way micro-grants: $${Math.round(budget/5).toLocaleString()} each`;
+      }
+      const pill = document.getElementById('budget-rbac-pill');
+      if (!pill) return;
+      if (currentRole === 'ANALYST') {
+        pill.className = 'px-2.5 py-1 rounded-full font-medium text-[11px] bg-slate-100 text-slate-700 border border-slate-300';
+        pill.textContent = `🔒 Analyst is Read-Only — Drafts Memo Only (Officer/Director required to approve $${budget.toLocaleString()})`;
+      } else if (currentRole === 'GRANT_OFFICER' && budget > 25000) {
+        pill.className = 'px-2.5 py-1 rounded-full font-medium text-[11px] bg-amber-50 text-amber-900 border border-amber-300';
+        pill.textContent = `⚠️ $${budget.toLocaleString()} exceeds Grant Officer cap ($25k) — Requires OEWD Director Sign-Off`;
+      } else {
+        pill.className = 'px-2.5 py-1 rounded-full font-medium text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-300';
+        pill.textContent = `✓ $${budget.toLocaleString()} is within active ${currentRole === 'DIRECTOR' ? 'OEWD Director ($250k)' : 'Grant Officer ($25k)'} approval authority`;
+      }
+    }
+
+    let rbacPoliciesCache = [];
+    async function loadRbacPolicies() {
+      try {
+        const res = await fetch('/api/workbench/rbac');
+        const d = await res.json();
+        rbacPoliciesCache = d.policies || [];
+        renderRbacCards();
+      } catch (e) {}
+    }
+
+    function renderRbacCards() {
+      const el = document.getElementById('rbac-cards');
+      if (!el || !rbacPoliciesCache.length) return;
+      el.innerHTML = rbacPoliciesCache.map(p => {
+        const active = p.role_key === currentRole;
+        return `
+          <div class="p-4 rounded-xl border ${active ? 'border-indigo-500 bg-indigo-50/50 ring-1 ring-indigo-300' : 'border-slate-200 bg-white'} space-y-2 flex flex-col justify-between">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-sm text-slate-900">${esc(p.label)}</span>
+                <span class="font-mono text-[11px] px-2 py-0.5 rounded-full ${p.can_approve ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+                  ${p.can_approve ? '≤ $' + Number(p.max_approval_usd).toLocaleString() : 'Read-Only ($0)'}
+                </span>
+              </div>
+              <p class="text-slate-600 leading-relaxed">${esc(p.summary)}</p>
+              <ul class="space-y-1 pt-1 text-slate-700">
+                ${(p.allowed_actions || []).map(a => `<li>✓ ${esc(a)}</li>`).join('')}
+              </ul>
+            </div>
+            <button onclick="setRole('${esc(p.role_key)}')" class="mt-2 w-full py-1.5 rounded-lg font-semibold ${active ? 'bg-indigo-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-800'}">
+              ${active ? '✓ Active Role' : 'Switch to ' + esc(p.label)}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function runRbacSimulator() {
+      const amt = Number(document.getElementById('sim-amt').value || 50000);
+      const out = document.getElementById('sim-result');
+      const res = await fetch(`/api/workbench/rbac/simulate?amount_usd=${encodeURIComponent(amt)}&action=APPROVED`, {
+        method: 'POST',
+        headers: { 'X-Officer-Role': currentRole }
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        out.className = 'font-semibold text-emerald-700';
+        out.textContent = `✅ HTTP 200 Allowed — ${body.message}`;
+      } else {
+        out.className = 'font-semibold text-rose-700';
+        out.textContent = `⛔ HTTP ${res.status} Blocked — ${body.detail}`;
+      }
+    }
+
+    function openMemoModal(memoId) {
+      const md = memoStore[memoId] || '';
+      document.getElementById('memo-modal-body').innerHTML = renderMarkdown(md);
+      document.getElementById('memo-modal').classList.remove('hidden');
+    }
+
+    function closeMemoModal() {
+      document.getElementById('memo-modal').classList.add('hidden');
+    }
+
+    function setTab(tab) {
+      currentTab = tab;
+      document.getElementById('panel-map').classList.toggle('hidden', tab !== 'map');
+      document.getElementById('panel-dashboard').classList.toggle('hidden', tab !== 'dashboard');
+      document.getElementById('panel-workbench').classList.toggle('hidden', tab !== 'workbench');
+      document.getElementById('panel-governance').classList.toggle('hidden', tab !== 'governance');
+      document.getElementById('panel-overview').classList.toggle('hidden', tab !== 'overview');
+
+      const on  = 'px-2.5 py-1.5 rounded-md font-medium bg-emerald-600 text-white';
+      const off = 'px-2.5 py-1.5 rounded-md font-medium text-slate-300 hover:text-white';
+      document.getElementById('tab-map').className  = tab === 'map'        ? on : off;
+      document.getElementById('tab-ct').className   = tab === 'dashboard'  ? on : off;
+      document.getElementById('tab-wb').className   = tab === 'workbench'  ? on : off;
+      document.getElementById('tab-gov').className  = tab === 'governance' ? on : off;
+      document.getElementById('tab-arch').className = tab === 'overview'   ? on : off;
+
+      if (tab === 'map' && sfMap) setTimeout(() => sfMap.invalidateSize(), 60);
+      if (tab === 'workbench' && currentCascadeViz === 'heat' && rippleMap) setTimeout(() => rippleMap.invalidateSize(), 60);
+      if (tab === 'dashboard' || tab === 'governance') loadDashboard();
+    }
+
+    function setCorridor(c, targetBlockId = null) {
+      currentCorridor = c;
+      document.getElementById('corridor-select').value = c;
+      document.getElementById('drill-title').textContent = c;
+      document.getElementById('ew-corr-label').textContent = c;
+      updateMapSpotlight(c);
+      loadAnchors(targetBlockId);
+      loadDashboard();
+      highlightCitywideRow();
+    }
+
+    function highlightCitywideRow() {
+      document.querySelectorAll('#citywide-tbody tr').forEach(tr => {
+        tr.classList.toggle('bg-blue-50', tr.dataset.corridor === currentCorridor);
+      });
+    }
+
+    // ---- INTERACTIVE SF LEAFLET MAP (API-KEY-FREE ESRI LIGHT GRAY + OSM STREETS) ----
+    function initMap() {
+      if (sfMap) return;
+      sfMap = L.map('sf-leaflet-map', {
+        center: [37.766, -122.442],
+        zoom: 12,
+        doubleClickZoom: false
+      });
+      setBasemap('esri');
+      sfMap.fitBounds([[37.716, -122.505], [37.808, -122.392]], { padding: [18, 18] });
+      mapLayerGroup = L.layerGroup().addTo(sfMap);
+    }
+
+    function setBasemap(kind) {
+      currentBasemap = kind;
+      if (!sfMap) return;
+      if (baseTileLayer) sfMap.removeLayer(baseTileLayer);
+      if (labelTileLayer) { sfMap.removeLayer(labelTileLayer); labelTileLayer = null; }
+
+      if (kind === 'osm') {
+        baseTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 18
+        }).addTo(sfMap);
+      } else {
+        baseTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 16
+        }).addTo(sfMap);
+        labelTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 16,
+          pane: 'overlayPane'
+        }).addTo(sfMap);
+      }
+
+      const bEsri = document.getElementById('base-esri');
+      const bOsm = document.getElementById('base-osm');
+      if (bEsri && bOsm) {
+        bEsri.className = kind === 'esri' ? 'px-2 py-1 rounded-md font-semibold bg-slate-800 text-white' : 'px-2 py-1 rounded-md font-medium text-slate-700';
+        bOsm.className  = kind === 'osm'  ? 'px-2 py-1 rounded-md font-semibold bg-slate-800 text-white' : 'px-2 py-1 rounded-md font-medium text-slate-700';
+      }
+    }
+
+    function setMapLens(lens) {
+      currentMapLens = lens;
+      document.getElementById('lens-risk').className = lens === 'risk' ? 'px-2.5 py-1 rounded-md font-semibold bg-rose-600 text-white' : 'px-2.5 py-1 rounded-md font-medium text-slate-700';
+      document.getElementById('lens-pov').className  = lens === 'poverty' ? 'px-2.5 py-1 rounded-md font-semibold bg-blue-600 text-white' : 'px-2.5 py-1 rounded-md font-medium text-slate-700';
+      document.getElementById('lens-fc').className   = lens === 'forecast' ? 'px-2.5 py-1 rounded-md font-semibold bg-amber-600 text-white' : 'px-2.5 py-1 rounded-md font-medium text-slate-700';
+      renderMapCorridors();
+    }
+
+    function corridorColor(c) {
+      let val = 0, maxV = 1;
+      if (currentMapLens === 'risk') { val = (c.critical_biz || 0) + (c.high_biz || 0); maxV = 38; }
+      else if (currentMapLens === 'poverty') { val = c.avg_poverty_pct || 0; maxV = 23; }
+      else { val = c.forecast_6m_closures || 0; maxV = 50; }
+      const ratio = Math.min(1, val / maxV);
+      if (ratio >= 0.65) return { fill: '#e11d48', stroke: '#9f1239' }; // rose-600
+      if (ratio >= 0.35) return { fill: '#f59e0b', stroke: '#b45309' }; // amber-500
+      return { fill: '#10b981', stroke: '#047857' };                    // emerald-500
+    }
+
+    function renderMapCorridors() {
+      if (!citywideCache || !sfMap) return;
+      mapLayerGroup.clearLayers();
+
+      citywideCache.corridors.forEach(c => {
+        const col = corridorColor(c);
+        const atRisk = (c.critical_biz || 0) + (c.high_biz || 0);
+        const tipHtml = `
+          <div style="min-width:210px">
+            <div style="font-weight:700;font-size:13px;margin-bottom:4px">${esc(c.corridor)}</div>
+            <div>• <strong>${atRisk}</strong> at-risk local shops (out of ${c.businesses})</div>
+            <div>• <strong>${c.avg_poverty_pct}%</strong> neighborhood poverty rate</div>
+            <div>• <strong>${c.forecast_6m_closures}</strong> projected 6-mo closures (${esc(c.confidence_label)})</div>
+            <div>• Top at-risk shop: <strong>${esc(c.top_at_risk_shop || '—')}</strong></div>
+            <div style="margin-top:5px;color:#93c5fd;font-size:11px">Double-click zone to drill down →</div>
+          </div>
+        `;
+
+        if (c.geojson) {
+          const layer = L.geoJSON(c.geojson, {
+            style: {
+              color: col.stroke,
+              weight: c.corridor === currentCorridor ? 3 : 1.8,
+              fillColor: col.fill,
+              fillOpacity: c.corridor === currentCorridor ? 0.52 : 0.34
+            }
+          });
+          layer.bindTooltip(tipHtml, { sticky: true, className: 'sf-map-tip', direction: 'top' });
+          layer.on('mouseover', () => {
+            layer.setStyle({ fillOpacity: 0.6, weight: 3 });
+            updateMapSpotlight(c.corridor);
+          });
+          layer.on('mouseout', () => {
+            layer.setStyle({
+              fillOpacity: c.corridor === currentCorridor ? 0.52 : 0.34,
+              weight: c.corridor === currentCorridor ? 3 : 1.8
+            });
+          });
+          layer.on('click', () => {
+            setCorridor(c.corridor);
+            renderMapCorridors();
+          });
+          layer.on('dblclick', () => {
+            setCorridor(c.corridor);
+            setTab('dashboard');
+          });
+          layer.addTo(mapLayerGroup);
+        }
+
+        // Top Workplace Hub marker
+        if (c.top_anchor_lat && c.top_anchor_lon) {
+          const pin = L.circleMarker([c.top_anchor_lat, c.top_anchor_lon], {
+            radius: 5.5,
+            color: '#ffffff',
+            weight: 1.5,
+            fillColor: '#dc2626',
+            fillOpacity: 0.95
+          });
+          pin.bindTooltip(
+            `<strong>Top Workplace Hub (${esc(c.corridor)})</strong><br/>${esc(c.top_location_label)}<br/>${Number(c.top_anchor_jobs || 0).toLocaleString()} jobs · Double-click to simulate`,
+            { className: 'sf-map-tip' }
+          );
+          pin.on('dblclick', () => simulateAnchor(c.corridor, c.top_corridor_block_id));
+          pin.addTo(mapLayerGroup);
+        }
+
+        // Permanent crisp neighborhood label pill
+        if (c.center_lat && c.center_lon) {
+          const shortLbl = c.corridor.replace('Boulevard', 'Blvd').replace('Street', 'St').replace('Parkside Taraval', 'Taraval');
+          L.marker([c.center_lat, c.center_lon], {
+            interactive: false,
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="corr-pill">${esc(shortLbl)}</div>`,
+              iconSize: null,
+              iconAnchor: [32, -8]
+            })
+          }).addTo(mapLayerGroup);
+        }
+      });
+    }
+
+    function updateMapSpotlight(corrName) {
+      if (!citywideCache) return;
+      const c = citywideCache.corridors.find(x => x.corridor === corrName) || citywideCache.corridors[0];
+      if (!c) return;
+      const atRisk = (c.critical_biz || 0) + (c.high_biz || 0);
+      document.getElementById('map-spot-name').textContent = c.corridor;
+      document.getElementById('map-spot-sub').textContent = `${c.businesses} registered businesses · ${c.tracts} census tract${c.tracts === 1 ? ' (single-tract)' : 's'} · ${c.sba_loans} SBA loans`;
+      document.getElementById('map-spot-risk').textContent = `${atRisk} shops`;
+      document.getElementById('map-spot-risk-tip').textContent =
+        `${c.critical_biz} Urgent + ${c.high_biz} High-priority independent shops (${c.excluded_corps} chains/corps excluded). Flagged by our 4-part score: 45% single-hub buyer concentration + 30% footfall shock + 25% tract poverty + SBA debt stress. Top at-risk: ${c.top_at_risk_shop || '—'} (${c.top_shop_conc_pct || 0}% buyer concentration).`;
+      document.getElementById('map-spot-pov').textContent = `${c.avg_poverty_pct}%`;
+      document.getElementById('map-spot-fc').textContent = `${c.forecast_6m_closures}`;
+      document.getElementById('map-spot-conf').textContent = c.confidence_label;
+      document.getElementById('map-spot-takeaway').innerHTML =
+        `Top independent shop at risk is <strong>${esc(c.top_at_risk_shop || '—')}</strong> (${c.top_shop_conc_pct || 0}% buyer concentration). ` +
+        `Largest workplace hub: <strong>${esc(c.top_location_label || '—')}</strong> (${Number(c.top_anchor_jobs || 0).toLocaleString()} jobs). ` +
+        (c.tracts === 1 ? '<em>Note: Single-tract corridor — equity audit compares against SF citywide average.</em>' : '');
+    }
+
+    function simulateCurrentTopHub() {
+      if (!citywideCache) return;
+      const c = citywideCache.corridors.find(x => x.corridor === currentCorridor);
+      if (c) simulateAnchor(c.corridor, c.top_corridor_block_id);
+    }
+
+    function openAdvisorWithPrompt(kind) {
+      setTab('workbench');
+      runScenario(kind);
+    }
+
+    // ---- CITYWIDE PORTFOLIO ----
+    async function loadCitywide() {
+      const res = await fetch('/api/workbench/citywide');
+      const d = await res.json();
+      citywideCache = d;
+      const t = d.totals;
+      document.getElementById('cw-corridors').textContent = `${t.corridors} SF corridors`;
+      document.getElementById('cw-biz').textContent = `${t.businesses.toLocaleString()} real businesses · ${t.tracts} tracts`;
+      document.getElementById('cw-risk').textContent = `${t.critical_biz + t.high_biz} shops`;
+      document.getElementById('cw-excluded').textContent = `${t.excluded_corps} chains & corps filtered out`;
+      document.getElementById('cw-forecast').textContent = `${t.forecast_6m_closures} closures`;
+
+      document.getElementById('citywide-tbody').innerHTML = (d.corridors || []).map(c => {
+        const atRisk = (c.critical_biz || 0) + (c.high_biz || 0);
+        const badgeCls = c.confidence_label === 'High Confidence'
+          ? 'bg-emerald-100 text-emerald-800'
+          : (c.confidence_label.startsWith('Moderate') ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600');
+        const beatPct = c.mase != null ? Math.round((1 - c.mase) * 100) : null;
+        const maseExpl = beatPct != null
+          ? `Backtested on 6 months of real closures (MASE ${c.mase}, MAE ${c.mae}). Beat naive seasonal baseline by ${beatPct}% after removing SF June 30 / Dec 31 tax-renewal purges.`
+          : 'Historical backtest metrics.';
+        return `
+          <tr data-corridor="${esc(c.corridor)}" onclick="setCorridor('${esc(c.corridor)}')" class="cursor-pointer hover:bg-slate-50 ${c.corridor === currentCorridor ? 'bg-blue-50' : ''}">
+            <td class="py-2 pr-2 font-semibold text-slate-900">${esc(c.corridor)}${c.tracts === 1 ? ' <span class="text-[10px] text-amber-600 font-normal">(1 tract)</span>' : ''}</td>
+            <td class="py-2 pr-2 text-right font-mono">${c.businesses}</td>
+            <td class="py-2 pr-2 text-right font-mono">
+              <span class="tip">
+                <span class="text-rose-700 font-bold">${atRisk}</span>&nbsp;<span class="text-slate-400">(${c.critical_biz} crit)</span>
+                <span class="tip-box"><strong>Why flagged (${esc(c.corridor)}):</strong> ${c.critical_biz} Urgent + ${c.high_biz} High-priority local shops (${c.excluded_corps} chains/corps filtered out). Scored by single-hub buyer concentration (45%), exposed footfall shock (30%), tract poverty (25%), &amp; SBA loan stress. Top shop: ${esc(c.top_at_risk_shop || '—')} (${c.top_shop_conc_pct || 0}% buyer hit).</span>
+              </span>
+            </td>
+            <td class="py-2 pr-2 text-right font-mono">${c.avg_poverty_pct}%</td>
+            <td class="py-2 pr-2 text-right font-mono font-semibold text-amber-800">${c.forecast_6m_closures}</td>
+            <td class="py-2 pr-2 text-right">
+              <span class="tip px-2 py-0.5 rounded-full text-[11px] font-medium ${badgeCls}">
+                ${esc(c.confidence_label)}
+                <span class="tip-box">${esc(maseExpl)}</span>
+              </span>
+            </td>
+            <td class="py-2 pr-2 text-right font-mono">${c.sba_loans}</td>
+            <td class="py-2 text-right whitespace-nowrap">
+              <button onclick="event.stopPropagation(); simulateAnchor('${esc(c.corridor)}','${esc(c.top_corridor_block_id)}')" class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-medium">Simulate Closure →</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      initMap();
+      renderMapCorridors();
+      updateMapSpotlight(currentCorridor);
+    }
+
+    function simulateAnchor(corridor, cbid) {
+      setCorridor(corridor, cbid);
+      setTab('workbench');
+    }
+
+    function triggerOutreach(corridor, bizName, bizId, anchorBlockId, anchorLabel, concPct) {
+      setCorridor(corridor, anchorBlockId || null);
+      setTab('workbench');
+      const prompt = `PROACTIVE OUTREACH BRIEF (${corridor}): Independent shop "${bizName}" (${bizId}) was flagged on our Early-Warning Watchlist with ${concPct}% of its local buyers tied to the "${anchorLabel}" workplace hub (${anchorBlockId}). Use Managed BigQuery MCP to check its SBA 7(a) loan history and tract demographics, trace its worst-case anchor closure cascade, and draft a concise proactive outreach & pre-staging relief memo BEFORE any closure is announced.`;
+      document.getElementById('chat-input').value = prompt;
+      sendChat(new Event('submit'));
+    }
+
+    async function loadAnchors(selectBlockId = null) {
+      const res = await fetch('/api/workbench/anchors?corridor=' + encodeURIComponent(currentCorridor));
+      const data = await res.json();
+      const sel = document.getElementById('anchor-select');
+      sel.innerHTML = data.anchors.map(a =>
+        `<option value="${esc(a.corridor_block_id)}">${esc(a.location_label || a.block_id)} · ${Number(a.jobs).toLocaleString()} jobs (${a.direct_storefronts_at_risk} nearby shops)</option>`
+      ).join('');
+      if (selectBlockId) sel.value = selectBlockId;
+      loadCascade();
+    }
+
+    async function loadCascade() {
+      const blockId = document.getElementById('anchor-select').value;
+      if (!blockId) return;
+      const budget = document.getElementById('budget-input').value || 50000;
+      const excludeCorp = document.getElementById('corp-toggle').checked;
+      document.getElementById('cascade-status-pill').textContent = 'Tracing supply chain...';
+
+      const res = await fetch(`/api/workbench/cascade?block_id=${encodeURIComponent(blockId)}&max_hops=3&budget_usd=${budget}&exclude_corp=${excludeCorp}`);
+      const d = await res.json();
+
+      if (d.status !== 'success' && d.status !== 'no_cascade') {
+        document.getElementById('cascade-status-pill').textContent = 'Not Found';
+        document.getElementById('workbench-svg').innerHTML = `<text x="370" y="125" text-anchor="middle" fill="#64748b" font-size="13">${esc(d.message)}</text>`;
+        document.getElementById('eligible-tbody').innerHTML = '';
+        document.getElementById('direct-tbody').innerHTML = '';
+        document.getElementById('anti-centrality-box').textContent = d.message;
+        return;
+      }
+
+      lastCascadeData = d;
+      if (d.status === 'no_cascade') {
+        document.getElementById('cascade-status-pill').textContent = `${d.anchor_block.jobs.toLocaleString()} jobs → ${d.anchor_block.direct_storefront_count} direct shops (no upstream cascade)`;
+        document.getElementById('workbench-svg').innerHTML = `<text x="370" y="125" text-anchor="middle" fill="#475569" font-size="13">Leaf Block: Direct storefronts have no local upstream B2B suppliers — Direct Storefront Relief recommended below.</text>`;
+        document.getElementById('anti-centrality-box').innerHTML = `<strong>Direct Storefront Triage:</strong> ${esc(d.message)}`;
+        currentReliefStrategy = 'direct_only';
+      } else {
+        document.getElementById('cascade-status-pill').textContent = `${d.anchor_block.jobs.toLocaleString()} jobs → ${d.anchor_block.direct_storefront_count} direct shops → ${d.eligible_candidates.length} hidden suppliers`;
+        document.getElementById('anti-centrality-box').innerHTML = `<strong>Why we avoid blindly funding the biggest hub:</strong> ${esc(d.anti_centrality_proof.why_not_fund_biggest_hub)}`;
+        if (d.policy_recommendation && d.policy_recommendation.recommended_mode) {
+          currentReliefStrategy = d.policy_recommendation.recommended_mode;
+        }
+      }
+
+      document.getElementById('eligible-tbody').innerHTML = (d.eligible_candidates || []).slice(0, 6).map((c, idx) => `
+        <tr class="${idx === 0 ? 'bg-emerald-50/70' : ''}">
+          <td class="py-2 pr-2 font-mono font-semibold text-slate-500">#${idx + 1}</td>
+          <td class="py-2 pr-2">
+            <div class="font-semibold text-slate-900">${esc(c.upstream_name)}</div>
+            <div class="text-[11px] text-slate-500">${esc(c.upstream_address)} · Industry ${esc(c.upstream_naics)}</div>
+          </td>
+          <td class="py-2 pr-2">${c.invisible_upstream_only ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">Hidden Upstream</span>' : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Direct Footfall</span>'}</td>
+          <td class="py-2 pr-2 font-mono">${c.hit_direct_buyers_hop1} of ${c.total_corridor_buyers} (${Math.round((c.direct_buyer_concentration || 0)*100)}%)</td>
+          <td class="py-2 pr-2 font-mono">${c.tract_poverty_pct}%</td>
+          <td class="py-2 text-right font-mono font-bold text-emerald-700">${Number(c.fragility_priority_score).toFixed(1)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="py-3 text-center text-slate-400">No eligible local upstream suppliers found for this block.</td></tr>';
+
+      document.getElementById('direct-tbody').innerHTML = (d.eligible_direct_storefronts || []).slice(0, 8).map((s, idx) => `
+        <tr class="${idx === 0 ? 'bg-sky-50/70' : ''}">
+          <td class="py-2 pr-2 font-mono font-semibold text-slate-500">#${idx + 1}</td>
+          <td class="py-2 pr-2">
+            <div class="font-semibold text-slate-900">${esc(s.name)}</div>
+            <div class="text-[11px] text-slate-500">${esc(s.address || '')} · ${s.footfall_metres != null ? Math.round(s.footfall_metres) + 'm away' : 'Nearby'}${s.has_sba_charge_off ? ' · <span class="text-rose-700 font-semibold">SBA charge-off</span>' : ''}</div>
+          </td>
+          <td class="py-2 pr-2 font-mono">${s.worker_share}</td>
+          <td class="py-2 pr-2 font-mono font-semibold">${Math.round((s.single_hub_reliance || 0)*100)}%</td>
+          <td class="py-2 pr-2 font-mono">${s.tract_poverty_pct}%</td>
+          <td class="py-2 text-right font-mono font-bold text-sky-700">${Number(s.direct_priority_score).toFixed(1)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="py-3 text-center text-slate-400">No eligible direct micro-businesses found next to this hub.</td></tr>';
+
+      const filtUp = d.filtered_out_corporate_or_chains || [];
+      const filtDir = d.filtered_out_direct_storefronts || [];
+      const allFilt = [...filtUp, ...filtDir];
+      document.getElementById('filtered-footnote').innerHTML = allFilt.length
+        ? `<strong>Excluded from Micro-Grants (${allFilt.length} chains/corps across Direct &amp; Upstream kept in graph for shock math only):</strong> ` +
+          allFilt.slice(0, 7).map(f => `<span class="inline-block mr-1.5 mb-1 px-1.5 py-0.5 rounded bg-white border border-slate-200">${esc(f.name)} <em class="text-slate-400">(${esc(f.exclusion_reason)})</em></span>`).join('')
+        : 'Corporate/chain exclusion filter is OFF (or none appeared in top paths).';
+
+      renderReliefStrategyUI(d);
+      if (d.status === 'success') renderCascadeSvg(d);
+      if (currentCascadeViz === 'heat') renderRippleHeatMap(d);
+    }
+
+    let currentReliefStrategy = 'blended';
+    function setReliefStrategy(mode) {
+      currentReliefStrategy = mode;
+      if (lastCascadeData) renderReliefStrategyUI(lastCascadeData);
+    }
+
+    function computeLiveSplit(items, scoreKey, poolUsd, layer) {
+      if (!items || !items.length || poolUsd <= 0) return [];
+      const weights = items.map(c => Math.max(0.1, Number(c[scoreKey] || 0.1)));
+      const totalW = weights.reduce((a, b) => a + b, 0);
+      let running = 0;
+      return items.map((c, idx) => {
+        const amt = idx === items.length - 1
+          ? Math.max(500, Math.round((poolUsd - running) / 500) * 500)
+          : Math.max(500, Math.round((poolUsd * (weights[idx] / totalW)) / 500) * 500);
+        if (idx < items.length - 1) running += amt;
+        return {
+          layer,
+          name: c.upstream_name || c.name,
+          address: c.upstream_address || c.address || '',
+          poverty: c.tract_poverty_pct,
+          amt,
+          score: Number(c[scoreKey] || 0).toFixed(1),
+          detail: layer === 'HIDDEN_UPSTREAM'
+            ? `${c.hit_direct_buyers_hop1}/${c.total_corridor_buyers} buyers hit (${Math.round((c.direct_buyer_concentration || 0)*100)}%)`
+            : `${c.worker_share} worker-visits · ${Math.round((c.single_hub_reliance || 0)*100)}% hub reliance`
+        };
+      });
+    }
+
+    function renderReliefStrategyUI(d) {
+      const budget = Number(document.getElementById('budget-input')?.value || d.budget_usd || 50000);
+      const ups = d.eligible_candidates || [];
+      const dirs = d.eligible_direct_storefronts || [];
+      const rec = d.policy_recommendation || { recommended_mode: 'blended', headline: 'Blended Split Recommended', rationale: '' };
+
+      const modes = [
+        ['blended', 'strat-blended', '⚖️ Blended Split (60/40)'],
+        ['direct_only', 'strat-direct', '🏪 Direct Nearby Shops Only'],
+        ['upstream_only', 'strat-upstream', '🏭 Hidden Suppliers Only']
+      ];
+      modes.forEach(([m, id, label]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const isRec = rec.recommended_mode === m;
+        const active = currentReliefStrategy === m;
+        el.textContent = isRec ? `${label} ★` : label;
+        el.className = active
+          ? 'px-2.5 py-1.5 rounded-lg font-semibold bg-blue-600 text-white shadow-sm'
+          : 'px-2.5 py-1.5 rounded-lg font-medium bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+
+      document.getElementById('candidates-blended-view').classList.toggle('hidden', currentReliefStrategy !== 'blended');
+      document.getElementById('candidates-upstream-view').classList.toggle('hidden', currentReliefStrategy !== 'upstream_only');
+      document.getElementById('candidates-direct-view').classList.toggle('hidden', currentReliefStrategy !== 'direct_only');
+
+      const upPool = (ups.length && dirs.length) ? Math.round((budget * 0.60) / 500) * 500 : (ups.length ? budget : 0);
+      const dirPool = (ups.length && dirs.length) ? Math.max(0, budget - upPool) : (dirs.length ? budget : 0);
+
+      let awards = [];
+      let headline = '';
+      let rationale = '';
+      if (currentReliefStrategy === 'blended') {
+        const upAwards = computeLiveSplit(ups.slice(0, 2), 'fragility_priority_score', upPool, 'HIDDEN_UPSTREAM');
+        const dirAwards = computeLiveSplit(dirs.slice(0, 2), 'direct_priority_score', dirPool, 'DIRECT_STOREFRONT');
+        awards = [...upAwards, ...dirAwards];
+        headline = rec.recommended_mode === 'blended'
+          ? `★ Recommended: Blended Relief Split ($${budget.toLocaleString()} → 60% Upstream / 40% Direct)`
+          : `Blended Relief Split ($${budget.toLocaleString()} → 60% Upstream / 40% Direct)`;
+        rationale = rec.rationale || 'Stops secondary supply-chain contagion across the corridor while stabilizing the hardest-hit direct walk-in storefronts.';
+
+        document.getElementById('blended-up-share').textContent = `$${upPool.toLocaleString()} (60%)`;
+        document.getElementById('blended-dir-share').textContent = `$${dirPool.toLocaleString()} (40%)`;
+        document.getElementById('blended-upstream-list').innerHTML = upAwards.map((a, i) => `
+          <div class="p-2 rounded bg-white border border-emerald-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-900">#${i+1} ${esc(a.name)}</div>
+              <div class="text-[11px] text-slate-500">${esc(a.detail)} · ${a.poverty}% pov</div>
+            </div>
+            <span class="font-mono font-bold text-emerald-700 shrink-0">$${a.amt.toLocaleString()}</span>
+          </div>
+        `).join('') || '<div class="text-slate-400 italic">No eligible hidden suppliers on this block.</div>';
+
+        document.getElementById('blended-direct-list').innerHTML = dirAwards.map((a, i) => `
+          <div class="p-2 rounded bg-white border border-sky-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-900">#${i+1} ${esc(a.name)}</div>
+              <div class="text-[11px] text-slate-500">${esc(a.detail)} · ${a.poverty}% pov</div>
+            </div>
+            <span class="font-mono font-bold text-sky-700 shrink-0">$${a.amt.toLocaleString()}</span>
+          </div>
+        `).join('') || '<div class="text-slate-400 italic">No eligible direct micro-businesses on this block.</div>';
+      } else if (currentReliefStrategy === 'direct_only') {
+        awards = computeLiveSplit(dirs.slice(0, 4), 'direct_priority_score', budget, 'DIRECT_STOREFRONT');
+        headline = rec.recommended_mode === 'direct_only'
+          ? `★ Recommended: Direct Nearby Storefronts Only ($${budget.toLocaleString()} → 100% Direct)`
+          : `Direct Nearby Storefronts Only ($${budget.toLocaleString()} → 100% Direct)`;
+        rationale = 'Best when upstream vendors are national/corporate chains, on leaf blocks with no local B2B cascade, or when immediate storefront rent & SBA debt survival is the top priority.';
+      } else {
+        awards = computeLiveSplit(ups.slice(0, 3), 'fragility_priority_score', budget, 'HIDDEN_UPSTREAM');
+        headline = `Hidden Upstream Bottlenecks Only ($${budget.toLocaleString()} → 100% Upstream)`;
+        rationale = 'Maximizes corridor-wide cascade protection per dollar when unapplied local suppliers face severe buyer concentration and direct shops already have walk-in city relief access.';
+      }
+
+      document.getElementById('strategy-headline').textContent = headline;
+      document.getElementById('strategy-rationale').textContent = rationale;
+      document.getElementById('strategy-awards').innerHTML = awards.map(a => `
+        <span class="px-2 py-0.5 rounded-full font-medium text-[11px] border ${a.layer === 'HIDDEN_UPSTREAM' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-sky-50 text-sky-900 border-sky-300'}">
+          ${a.layer === 'HIDDEN_UPSTREAM' ? '🏭' : '🏪'} ${esc(a.name)}: <strong>$${a.amt.toLocaleString()}</strong>
+        </span>
+      `).join('');
+    }
+
+    function setCascadeViz(mode) {
+      currentCascadeViz = mode;
+      document.getElementById('viz-graph-pane').classList.toggle('hidden', mode !== 'graph');
+      document.getElementById('viz-heat-pane').classList.toggle('hidden', mode !== 'heat');
+      document.getElementById('viz-graph-btn').className = mode === 'graph' ? 'px-2.5 py-1 rounded-md font-semibold bg-slate-900 text-white' : 'px-2.5 py-1 rounded-md font-medium text-slate-700';
+      document.getElementById('viz-heat-btn').className  = mode === 'heat'  ? 'px-2.5 py-1 rounded-md font-semibold bg-rose-600 text-white'  : 'px-2.5 py-1 rounded-md font-medium text-slate-700';
+      if (mode === 'heat' && lastCascadeData) {
+        setTimeout(() => renderRippleHeatMap(lastCascadeData), 50);
+      }
+    }
+
+    function renderRippleHeatMap(d) {
+      if (!d || (d.status !== 'success' && d.status !== 'no_cascade')) return;
+      const anchor = d.anchor_block || {};
+      const center = [anchor.lat || 37.777, anchor.lon || -122.42];
+      if (!rippleMap) {
+        rippleMap = L.map('ripple-heat-map', { center, zoom: 15 });
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(rippleMap);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(rippleMap);
+        rippleLayerGroup = L.layerGroup().addTo(rippleMap);
+      }
+      rippleMap.invalidateSize();
+      rippleLayerGroup.clearLayers();
+
+      const heatPts = [];
+      const bounds = [];
+
+      // 1. Closing Workplace Hub (Max thermal core)
+      if (anchor.lat && anchor.lon) {
+        heatPts.push([anchor.lat, anchor.lon, 1.0]);
+        bounds.push([anchor.lat, anchor.lon]);
+        L.circleMarker([anchor.lat, anchor.lon], {
+          radius: 9, color: '#ffffff', weight: 2, fillColor: '#dc2626', fillOpacity: 0.95
+        }).bindPopup(`<strong>🔴 Closing Workplace Hub</strong><br/>${esc(anchor.corridor)} · Block ${esc(anchor.block_id)}<br/><strong>${Number(anchor.jobs || 0).toLocaleString()}</strong> real LEHD jobs lost`)
+          .addTo(rippleLayerGroup);
+      }
+
+      // 2. Direct Nearby Hit Storefronts
+      (anchor.direct_storefront_points || []).forEach(s => {
+        if (!s || !s.lat || !s.lon) return;
+        heatPts.push([s.lat, s.lon, 0.55]);
+        bounds.push([s.lat, s.lon]);
+        if (anchor.lat && anchor.lon) {
+          L.polyline([[anchor.lat, anchor.lon], [s.lat, s.lon]], { color: '#0284c7', weight: 1.2, dashArray: '3 4', opacity: 0.45 }).addTo(rippleLayerGroup);
+        }
+        const relPct = s.single_hub_reliance != null ? Math.round(s.single_hub_reliance * 100) + '%' : 'N/A';
+        const povStr = s.tract_poverty_pct != null ? s.tract_poverty_pct + '%' : 'N/A';
+        L.circleMarker([s.lat, s.lon], {
+          radius: 5.5, color: '#ffffff', weight: 1.2, fillColor: '#0284c7', fillOpacity: 0.9
+        }).bindPopup(`<strong>🔵 Direct Nearby Shop</strong><br/>${esc(s.name)}<br/>${esc(s.address || '')}<br/>• Exposed weekday worker-visits: <strong>${s.worker_share}</strong><br/>• Single-hub footfall reliance: <strong>${relPct}</strong><br/>• Neighborhood poverty: <strong>${povStr}</strong> · Direct Score: <strong>${s.direct_priority_score != null ? Number(s.direct_priority_score).toFixed(1) : 'N/A'}</strong>`)
+          .addTo(rippleLayerGroup);
+      });
+
+      // 3. Hidden Upstream Suppliers (weighted by Fragility Priority Score + ACS Resident Neighborhood Profile!)
+      const cands = d.eligible_candidates || [];
+      const maxScore = Math.max(1, ...cands.map(c => Number(c.fragility_priority_score || 1)));
+      cands.forEach((u, idx) => {
+        if (!u.lat || !u.lon) return;
+        const intensity = Math.max(0.45, Math.min(1.0, Number(u.fragility_priority_score || 0) / maxScore));
+        heatPts.push([u.lat, u.lon, intensity]);
+        bounds.push([u.lat, u.lon]);
+        const medInc = u.tract_median_income ? '$' + Number(u.tract_median_income).toLocaleString() : 'N/A';
+        const popupHtml = `
+          <div style="min-width:220px;font-size:12px;line-height:1.4">
+            <div style="font-weight:700;color:#065f46">🟢 #${idx+1} ${esc(u.upstream_name)}</div>
+            <div style="color:#475569">${esc(u.upstream_address)} · ${u.invisible_upstream_only ? '<strong>Hidden Upstream</strong>' : 'Direct'}</div>
+            <hr style="margin:5px 0;border-color:#e2e8f0"/>
+            <div><strong>Ripple Impact:</strong> ${u.hit_storefronts_all_hops} affected storefronts (${u.hit_direct_buyers_hop1}/${u.total_corridor_buyers} direct buyers) · ${u.exposed_worker_share} worker-visits exposed</div>
+            <div style="margin-top:4px"><strong>Neighborhood Residents (Tract ${esc(u.tract_id || '')}):</strong><br/>
+              • Poverty Rate: <strong>${u.tract_poverty_pct}%</strong> · Median Income: <strong>${medInc}</strong><br/>
+              • Transit-Dependent (No Car): <strong>${u.tract_no_vehicle_pct}%</strong> · Assistance: <strong>${u.tract_assistance_pct}%</strong>
+            </div>
+            <div style="margin-top:4px;font-size:10px;color:#64748b"><em>Note: Individual small-business employee counts &amp; worker home addresses are not published in US public records.</em></div>
+          </div>
+        `;
+        L.circleMarker([u.lat, u.lon], {
+          radius: idx === 0 ? 8.5 : 6.5, color: '#ffffff', weight: 1.8, fillColor: '#059669', fillOpacity: 0.95
+        }).bindPopup(popupHtml).addTo(rippleLayerGroup);
+      });
+
+      if (typeof L.heatLayer === 'function' && heatPts.length) {
+        L.heatLayer(heatPts, {
+          radius: 34, blur: 24, maxZoom: 17,
+          gradient: { 0.25: '#38bdf8', 0.55: '#f59e0b', 0.85: '#e11d48', 1.0: '#991b1b' }
+        }).addTo(rippleLayerGroup);
+      }
+
+      if (bounds.length > 1) {
+        rippleMap.fitBounds(bounds, { padding: [26, 26], maxZoom: 16 });
+      } else {
+        rippleMap.setView(center, 15);
+      }
+    }
+
+    function renderCascadeSvg(d) {
+      const svg = document.getElementById('workbench-svg');
+      const stores = (d.anchor_block.sample_direct_storefronts || []).slice(0, 4);
+      const ups = (d.eligible_candidates || []).slice(0, 3);
+      const hub = d.filtered_out_corporate_or_chains && d.filtered_out_corporate_or_chains[0];
+      const upNodes = [...ups.map((u, i) => ({
+        title: `#${i+1} ${u.upstream_name}`,
+        sub: `${u.invisible_upstream_only ? 'Hidden Upstream' : 'Direct'} · ${u.tract_poverty_pct}% pov`,
+        score: Number(u.fragility_priority_score).toFixed(0),
+        hi: i === 0, dim: false
+      }))];
+      if (hub) {
+        upNodes.push({ title: hub.name, sub: `${hub.total_corridor_buyers} buyers · Excluded`, score: 'CORP', hi: false, dim: true });
+      }
+
+      const storeY = [24, 78, 132, 186], upY = [24, 78, 132, 186];
+      let h = `
+        <defs>
+          <marker id="af" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#0284c7"/></marker>
+          <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#2563eb"/></marker>
+        </defs>
+        <text x="88" y="16" text-anchor="middle" fill="#64748b" font-size="12" font-weight="600">1. Closing Workplace Hub</text>
+        <text x="350" y="16" text-anchor="middle" fill="#64748b" font-size="12" font-weight="600">2. Direct Nearby Shops</text>
+        <text x="625" y="16" text-anchor="middle" fill="#64748b" font-size="12" font-weight="600">3. Hidden Local Suppliers</text>
+      `;
+
+      stores.forEach((_, i) => {
+        const cy = storeY[i] + 20;
+        h += `<path d="M 168 124 C 210 124, 215 ${cy}, 256 ${cy}" fill="none" stroke="#0284c7" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#af)"/>`;
+      });
+
+      stores.forEach((_, si) => {
+        upNodes.forEach((u, ui) => {
+          if ((si + ui) % 2 === 0 || ui === 0) {
+            const y1 = storeY[si] + 20, y2 = upY[ui] + 20;
+            h += `<path d="M 444 ${y1} C 482 ${y1}, 484 ${y2}, 522 ${y2}" fill="none" stroke="${u.hi ? '#2563eb' : '#cbd5e1'}" stroke-width="${u.hi ? '2' : '1.3'}" marker-end="url(#ab)"/>`;
+          }
+        });
+      });
+
+      const selText = (document.getElementById('anchor-select').selectedOptions[0]?.textContent || d.anchor_block.block_id).split(' Hub')[0];
+      h += `
+        <rect x="8" y="84" width="160" height="80" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+        <text x="88" y="106" text-anchor="middle" fill="#b91c1c" font-size="12" font-weight="700">${esc(d.anchor_block.corridor)}</text>
+        <text x="88" y="126" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="600">${esc(selText.slice(0,22))}</text>
+        <text x="88" y="148" text-anchor="middle" fill="#475569" font-size="12">${d.anchor_block.jobs.toLocaleString()} jobs</text>
+      `;
+
+      stores.forEach((name, i) => {
+        const y = storeY[i];
+        const shortName = name.length > 23 ? name.slice(0, 22) + '…' : name;
+        h += `
+          <rect x="258" y="${y}" width="186" height="40" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="1.3"/>
+          <text x="268" y="${y+17}" fill="#0f172a" font-size="12" font-weight="600">${esc(shortName)}</text>
+          <text x="268" y="${y+33}" fill="#64748b" font-size="11">~${d.anchor_block.avg_worker_share_per_storefront} worker-visits</text>
+        `;
+      });
+
+      upNodes.forEach((u, i) => {
+        const y = upY[i];
+        const shortTitle = u.title.length > 20 ? u.title.slice(0, 19) + '…' : u.title;
+        h += `
+          <rect x="524" y="${y}" width="208" height="40" rx="6" fill="${u.hi ? '#eff6ff' : (u.dim ? '#fffbeb' : '#ffffff')}" stroke="${u.hi ? '#2563eb' : (u.dim ? '#d97706' : '#cbd5e1')}" stroke-width="${u.hi ? '2' : '1.3'}" ${u.dim ? 'stroke-dasharray="4 2"' : ''}/>
+          <text x="534" y="${y+17}" fill="#0f172a" font-size="12" font-weight="${u.hi ? '700' : '600'}">${esc(shortTitle)}</text>
+          <text x="534" y="${y+33}" fill="#64748b" font-size="11">${esc(u.sub)}</text>
+          <rect x="684" y="${y+10}" width="42" height="20" rx="4" fill="${u.hi ? '#2563eb' : (u.dim ? '#f59e0b' : '#e2e8f0')}"/>
+          <text x="705" y="${y+24}" text-anchor="middle" fill="${u.hi || u.dim ? '#ffffff' : '#334155'}" font-size="11" font-weight="700">${esc(u.score)}</text>
+        `;
+      });
+
+      svg.innerHTML = h;
+    }
+
+    function runScenario(kind) {
+      const blockId = document.getElementById('anchor-select').value || 'cm:060750162002007';
+      const budget = document.getElementById('budget-input').value || 50000;
+      const stratName = currentReliefStrategy === 'blended' ? 'Blended Relief Split (60% Upstream / 40% Direct)' : (currentReliefStrategy === 'direct_only' ? 'Direct Nearby Storefronts Only (100% Direct)' : 'Hidden Upstream Bottlenecks Only (100% Upstream)');
+      const prompts = {
+        memo: `Employer block ${blockId} in ${currentCorridor} is closing in 90 days and we have $${budget} in relief funds (currently evaluating strategy: ${stratName}). Trace the multi-hop cascade, compare Direct Nearby Shops vs. Hidden Upstream Suppliers, run the equity & BEA bias audit, log the recommendation to our BigQuery audit ledger, and write the complete 7-part Grant Memo for Friday.`,
+        blended: `For closing anchor block ${blockId} in ${currentCorridor} with a $${budget} budget, should our grants go to Direct Nearby Shops, Hidden Upstream Suppliers, or a 60/40 Blended Split? Compare the top eligible businesses in both layers using exact metrics (single-hub reliance, buyer concentration, tract poverty) and explain when each policy is better.`,
+        hub: `For closing anchor block ${blockId} in ${currentCorridor}, when does our system NOT fund the biggest corridor hub? Compare raw buyer count vs fragility score and list excluded corporate/chain entities.`,
+        unapplied: `For anchor block ${blockId} in ${currentCorridor}, show me the hidden upstream local suppliers that never applied and have zero direct footfall from the closing workplace hub.`,
+        split5: `For anchor block ${blockId} in ${currentCorridor}, what changes if we split $${budget} into 5 equal micro-grants vs concentrating on 1–2 top suppliers? State our exact survival-probability assumptions and equity impact.`,
+        sba: `Use Managed BigQuery MCP (execute_sql_readonly) on a4i_anchor_v1.v_businesses_linked to check all SBA 7(a) loans and charge-offs in ${currentCorridor}.`,
+        reserve: `Review the de-purged 6-month closure forecast and top accelerating industries for ${currentCorridor}, and advise how much contingency relief budget OEWD should reserve next quarter.`
+      };
+      document.getElementById('chat-input').value = prompts[kind];
+      sendChat(new Event('submit'));
+    }
+
+    async function sendChat(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = '';
+      const btn = document.getElementById('send-btn');
+      btn.disabled = true;
+
+      const log = document.getElementById('chat-log');
+      log.innerHTML += `<div class="p-2.5 rounded-lg bg-blue-600 text-white ml-8">${esc(msg)}</div>`;
+      const pendingId = 'pend-' + Date.now();
+      log.innerHTML += `<div id="${pendingId}" class="p-3 rounded-lg bg-white border border-slate-200 text-slate-600 space-y-1.5"><div class="font-medium animate-pulse">Connecting to AI Grant Advisor…</div><div id="${pendingId}-steps" class="flex flex-wrap gap-1"></div></div>`;
+      log.scrollTop = log.scrollHeight;
+
+      try {
+        const res = await fetch('/api/workbench/chat_stream', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Officer-Role': currentRole
+          },
+          body: JSON.stringify({ message: msg, session_id: sessionId })
+        });
+        if (!res.ok) throw new Error(`Server returned HTTP ${res.status}`);
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let finalPayload = null;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() || '';
+          for (const frame of frames) {
+            const line = frame.split('\n').find(l => l.startsWith('data: '));
+            if (!line) continue;
+            const ev = JSON.parse(line.slice(6));
+            if (ev.session_id) sessionId = ev.session_id;
+            const box = document.getElementById(pendingId);
+            const stepsEl = document.getElementById(pendingId + '-steps');
+            if (ev.type === 'status' && box) {
+              box.firstElementChild.textContent = ev.text;
+            } else if (ev.type === 'tool' && box && stepsEl) {
+              box.firstElementChild.textContent = ev.text;
+              stepsEl.innerHTML += `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[10px]">⚙ ${esc(ev.name)}</span>`;
+              log.scrollTop = log.scrollHeight;
+            } else if (ev.type === 'final') {
+              finalPayload = ev;
+            } else if (ev.type === 'error') {
+              throw new Error(ev.detail || 'Agent execution error');
+            }
+          }
+        }
+
+        if (!finalPayload) throw new Error('Stream closed before final response.');
+        const memoId = 'memo-' + Date.now();
+        memoStore[memoId] = finalPayload.response || '';
+        const toolsHtml = (finalPayload.tools_called || []).length
+          ? `<div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 pb-1.5 border-b border-slate-100">
+               <div class="flex flex-wrap gap-1">` +
+               finalPayload.tools_called.map(t => `<span class="px-1.5 py-0.5 rounded font-mono text-[10px] ${t.includes('sql') || t.includes('table') ? 'bg-cyan-50 text-cyan-800 border border-cyan-200' : 'bg-indigo-50 text-indigo-800 border border-indigo-200'}">⚙ ${esc(t)}</span>`).join('') +
+               `</div>
+               <button onclick="openMemoModal('${memoId}')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-blue-700 text-white text-[10px] font-semibold shrink-0">📄 Print-Ready Memo</button>
+             </div>`
+          : `<div class="flex justify-end mb-1.5"><button onclick="openMemoModal('${memoId}')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-blue-700 text-white text-[10px] font-semibold">📄 Print-Ready View</button></div>`;
+
+        document.getElementById(pendingId).outerHTML =
+          `<div class="p-3 rounded-lg bg-white border border-slate-200 prose-memo">${toolsHtml}${renderMarkdown(finalPayload.response || '(Empty response)')}</div>`;
+      } catch (err) {
+        const el = document.getElementById(pendingId);
+        if (el) {
+          el.outerHTML = `<div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">Error: ${esc(err.message)}</div>`;
+        }
+      } finally {
+        btn.disabled = false;
+        log.scrollTop = log.scrollHeight;
+      }
+    }
+
+    async function loadDashboard() {
+      const res = await fetch('/api/workbench/dashboard?corridor=' + encodeURIComponent(currentCorridor));
+      const d = await res.json();
+
+      document.getElementById('drill-title').textContent = d.corridor;
+      const bt = d.forecast_backtest || {};
+      const ps = d.ttx_purge_stats || {};
+      const atRisk = (d.tier_counts.CRITICAL || 0) + (d.tier_counts.HIGH || 0);
+      document.getElementById('drill-meta').textContent =
+        `· ${atRisk} at-risk local shops · ${ps.purged_pct || 0}% tax-renewal batch purges cleaned out before forecasting`;
+
+      const confLabel = bt.confidence_label || 'High Confidence';
+      const beatPct = bt.mase != null ? Math.round((1 - bt.mase) * 100) : null;
+      const maseEl = document.getElementById('mase-badge');
+      document.getElementById('mase-badge-text').textContent = `${confLabel} ⓘ`;
+      document.getElementById('mase-badge-tip').textContent = beatPct != null
+        ? `6-month backtest accuracy: MASE ${bt.mase}, MAE ${bt.mae} closures/mo. Performs ${beatPct}% better than a naive seasonal baseline after stripping June 30 & Dec 31 SF tax-office batch purges.`
+        : 'Backtested against 6 months of real historical closures.';
+      maseEl.className = 'tip font-medium text-xs px-2.5 py-0.5 rounded-full border ' + (
+        confLabel === 'High Confidence'
+          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+          : (confLabel.startsWith('Moderate') ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200')
+      );
+
+      document.getElementById('purge-note').textContent =
+        `Cleaned out ${ps.ttx_purged || 0} administrative June 30 / Dec 31 tax-purge filings (${ps.purged_pct || 0}%) to track real underlying closures · Glide mouse over chart for takeaways`;
+
+      document.getElementById('kpi-ew-excluded').textContent = `${d.tier_counts.EXCLUDED_CORP_CHAIN || 0} chains & corps excluded`;
+      document.getElementById('kpi-audit-cnt').textContent = (d.audit_ledger || []).length;
+      document.getElementById('kpi-tel-cnt').textContent = d.agent_telemetry.total_events || 0;
+
+      lastForecastSeries = d.forecast_series || [];
+      renderForecastSvg(lastForecastSeries);
+
+      // Human-Readable Workplace Hubs Table
+      document.getElementById('anchors-tbody').innerHTML = (d.top_anchors || []).map(a => `
+        <tr>
+          <td class="py-2 pr-2">
+            <div class="font-semibold text-slate-900">${esc(a.location_label || a.block_id)}</div>
+            <div class="text-[10px] font-mono text-slate-400">Census Block ${esc(a.block_id)} · ${a.hop1_upstream_suppliers_at_risk} upstream suppliers</div>
+          </td>
+          <td class="py-2 pr-2 text-right font-mono font-semibold">${Number(a.jobs || 0).toLocaleString()}</td>
+          <td class="py-2 pr-2 text-right font-mono">${a.direct_storefronts_at_risk}</td>
+          <td class="py-2 text-right whitespace-nowrap">
+            <button onclick="simulateAnchor('${esc(currentCorridor)}','${esc(a.corridor_block_id)}')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-blue-600 text-white text-[11px]">Simulate →</button>
+          </td>
+        </tr>
+      `).join('');
+
+      // Early Warning Watchlist (Plain-English + Per-Business Hover Breakdown!)
+      document.getElementById('watchlist-tbody').innerHTML = (d.early_warning_watchlist || []).map(w => {
+        const concPct = Math.round((w.single_anchor_buyer_concentration || 0) * 100);
+        const tierLabel = w.early_warning_tier === 'CRITICAL' ? 'Urgent' : (w.early_warning_tier === 'HIGH' ? 'High' : 'Watch');
+        const whyTip = `Risk Score ${w.compound_distress_risk_score}/100: ${concPct}% of its local buyers (${w.worst_anchor_hit_buyers} of ${w.downstream_buyer_count}) rely on the ${w.worst_anchor_label || 'nearest'} hub (${(w.worst_anchor_jobs || 0).toLocaleString()} jobs). ` +
+          `${w.invisible_upstream_risk ? 'Hidden Upstream (0 direct footfall — invisible to walk-throughs). ' : 'Direct footfall exposure. '}` +
+          `Neighborhood poverty: ${w.tract_poverty_pct}%. SBA loans: ${w.sba_loan_count || 0}${w.has_sba_charge_off ? ' (charge-off history!)' : ''}.`;
+        return `
+          <tr>
+            <td class="py-2 pr-2">
+              <span class="tip px-2 py-0.5 rounded-full text-[11px] font-semibold ${w.early_warning_tier === 'CRITICAL' ? 'bg-rose-100 text-rose-800' : (w.early_warning_tier === 'HIGH' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700')}">
+                ${tierLabel} (${w.compound_distress_risk_score}) ⓘ
+                <span class="tip-box">${esc(whyTip)}</span>
+              </span>
+            </td>
+            <td class="py-2 pr-2"><div class="font-semibold text-slate-900">${esc(w.name)}</div><div class="text-[11px] text-slate-500">${esc(w.address)}</div></td>
+            <td class="py-2 pr-2"><div class="font-medium text-slate-800">${esc(w.worst_anchor_label || 'Nearby Hub')}</div><div class="text-[10px] text-slate-400">${(w.worst_anchor_jobs || 0).toLocaleString()} jobs</div></td>
+            <td class="py-2 pr-2 font-mono font-semibold">${concPct}% <span class="text-slate-400 font-normal">(${w.worst_anchor_hit_buyers}/${w.downstream_buyer_count})</span></td>
+            <td class="py-2 pr-2">${w.invisible_upstream_risk ? '<span class="text-emerald-700 font-medium">Hidden Upstream</span>' : '<span class="text-slate-400">Direct Footfall</span>'}</td>
+            <td class="py-2 pr-2 font-mono">${w.tract_poverty_pct}%</td>
+            <td class="py-2 text-right whitespace-nowrap">
+              <button onclick="triggerOutreach('${esc(currentCorridor)}','${esc(w.name)}','${esc(w.business_id)}','${esc(w.worst_anchor_block_id || '')}','${esc(w.worst_anchor_label || '')}',${concPct})" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium">Draft Outreach →</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Audit Ledger (with inline Approved $ input + Server-Enforced RBAC Sign-Off)
+      document.getElementById('audit-tbody').innerHTML = (d.audit_ledger || []).map(a => {
+        const defaultAmt = a.approved_amount_usd != null ? a.approved_amount_usd : (a.budget_usd || 50000);
+        const inpId = 'amt-' + a.recommendation_id.replace(/[^A-Za-z0-9_-]/g, '');
+        return `
+          <tr>
+            <td class="py-2 pr-2 font-mono text-[11px]"><div class="font-semibold text-slate-900">${esc(a.recommendation_id)}</div><div class="text-slate-400">${esc(a.created_at_utc)}</div></td>
+            <td class="py-2 pr-2 font-medium">${esc(a.corridor)}<div class="text-[11px] text-slate-500">Pov: ${a.avg_tract_poverty_pct}%</div></td>
+            <td class="py-2 pr-2"><div>${esc(a.split_strategy)} ($${Number(a.budget_usd || 0).toLocaleString()})</div><div class="text-[11px] text-slate-500">Runner-up: ${esc(a.runner_up_name)}</div></td>
+            <td class="py-2 pr-2">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${a.officer_status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : (a.officer_status === 'OVERRIDDEN' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800')}">${esc(a.officer_status)}</span>
+              ${a.approved_by_role ? `<div class="text-[10px] font-mono text-slate-500 mt-0.5">by ${esc(a.approved_by_role)}${a.approved_amount_usd != null ? ' · $' + Number(a.approved_amount_usd).toLocaleString() : ''}</div>` : ''}
+            </td>
+            <td class="py-2 text-right whitespace-nowrap space-x-1">
+              <input id="${inpId}" type="number" min="1000" max="250000" step="1000" value="${Number(defaultAmt)}" class="w-20 border border-slate-300 rounded px-1.5 py-0.5 font-mono text-[11px] text-right" title="Approved Grant Amount (USD) — validated server-side against active RBAC role limit" />
+              <button onclick="setAuditStatus('${esc(a.recommendation_id)}','APPROVED','${inpId}')" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px]">Approve</button>
+              <button onclick="setAuditStatus('${esc(a.recommendation_id)}','OVERRIDDEN','${inpId}')" class="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[11px]">Override</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="5" class="py-4 text-center text-slate-400">No Grant Memos logged yet.</td></tr>';
+
+      // Observability Telemetry
+      const evs = d.agent_telemetry.event_breakdown || [];
+      document.getElementById('telemetry-list').innerHTML = evs.length
+        ? evs.map(e => `
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded bg-slate-50 border border-slate-200">
+              <span class="font-mono text-slate-700">${esc(e.event_type)}</span>
+              <span class="font-mono font-bold text-emerald-700">${e.cnt}</span>
+            </div>
+          `).join('')
+        : `<div class="text-slate-400">${esc(d.agent_telemetry.note || 'Ask the AI Advisor in Tab 3 to stream live events.')}</div>`;
+    }
+
+    async function setAuditStatus(recId, status, amtInputId) {
+      const amtEl = document.getElementById(amtInputId);
+      const amt = amtEl ? Number(amtEl.value) : null;
+      let notes = `Signed off as ${currentRole} via SF Control Tower`;
+      if (status === 'OVERRIDDEN') {
+        const entered = window.prompt('Enter required audit rationale for overriding this AI recommendation:', 'Adjusted award allocation per corridor equity review');
+        if (entered === null) return;
+        notes = entered;
+      }
+
+      const banner = document.getElementById('rbac-banner');
+      const res = await fetch(`/api/workbench/audit/${encodeURIComponent(recId)}/status`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Officer-Role': currentRole
+        },
+        body: JSON.stringify({
+          officer_status: status,
+          officer_notes: notes,
+          approved_amount_usd: amt
+        })
+      });
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        banner.className = 'text-xs px-3 py-2 rounded-lg border font-medium bg-rose-50 border-rose-300 text-rose-900';
+        banner.textContent = `⛔ Server Blocked (HTTP ${res.status}): ${body.detail || 'Not authorized for this action.'}`;
+        return;
+      }
+
+      banner.className = 'text-xs px-3 py-2 rounded-lg border font-medium bg-emerald-50 border-emerald-300 text-emerald-900';
+      banner.textContent = `✅ Recorded in BigQuery: ${recId} marked ${body.officer_status} for $${Number(body.approved_amount_usd).toLocaleString()} by ${body.approved_by_role}.`;
+      loadDashboard();
+    }
+
+    // ---- INTERACTIVE FORECAST CHART WITH MOUSEOVER CROSSHAIR & TAKEAWAYS ----
+    function renderForecastSvg(series) {
+      const svg = document.getElementById('forecast-svg');
+      if (!series.length) { svg.innerHTML = ''; return; }
+      const W = 700, H = 220, padL = 38, padR = 18, padT = 24, padB = 30;
+      const histOnly = series.filter(d => d.time_series_type === 'history');
+      const histAvg = histOnly.length ? histOnly.reduce((a, b) => a + Number(b.closures_value || 0), 0) / histOnly.length : 5;
+      const maxY = Math.max(8, ...series.map(d => Number(d.upper_bound || d.closures_value || 0))) * 1.15;
+      const xOf = i => padL + (i / Math.max(1, series.length - 1)) * (W - padL - padR);
+      const yOf = v => padT + (1 - (Number(v || 0) / maxY)) * (H - padT - padB);
+
+      let histPts = [], fcPts = [], bandTop = [], bandBot = [], lastHist = null;
+      series.forEach((d, i) => {
+        const x = xOf(i), y = yOf(d.closures_value);
+        if (d.time_series_type === 'history') {
+          histPts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+          lastHist = { x, y };
+        } else {
+          if (fcPts.length === 0 && lastHist) fcPts.push(`${lastHist.x.toFixed(1)},${lastHist.y.toFixed(1)}`);
+          fcPts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+          bandTop.push(`${x.toFixed(1)},${yOf(d.upper_bound).toFixed(1)}`);
+          bandBot.unshift(`${x.toFixed(1)},${yOf(d.lower_bound).toFixed(1)}`);
+        }
+      });
+
+      let grid = '';
+      for (let g = 0; g <= 4; g++) {
+        const val = (maxY / 4) * g, y = yOf(val);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        grid += `<text x="${padL-6}" y="${y+4}" text-anchor="end" fill="#64748b" font-size="11">${val.toFixed(0)}</text>`;
+      }
+
+      // Baseline reference line
+      const yBase = yOf(histAvg);
+      const baseLine = `<line x1="${padL}" y1="${yBase}" x2="${W-padR}" y2="${yBase}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3"/>
+        <text x="${padL+6}" y="${yBase-4}" fill="#64748b" font-size="10">18-mo avg (${histAvg.toFixed(1)}/mo)</text>`;
+
+      const labels = series.map((d, i) => (i % 3 === 0 || i === series.length - 1)
+        ? `<text x="${xOf(i)}" y="${H-8}" text-anchor="middle" fill="#64748b" font-size="11">${d.month_date.slice(0,7)}</text>`
+        : ''
+      ).join('');
+
+      const dots = series.map((d, i) => {
+        const isFc = d.time_series_type === 'forecast';
+        return `<circle cx="${xOf(i)}" cy="${yOf(d.closures_value)}" r="${isFc ? 3.5 : 2.5}" fill="${isFc ? '#d97706' : '#1e40af'}"/>`;
+      }).join('');
+
+      // Invisible hover columns for snappy crosshair interaction
+      const colW = (W - padL - padR) / Math.max(1, series.length - 1);
+      const hitZones = series.map((d, i) => {
+        const x = xOf(i);
+        return `<rect x="${(x - colW/2).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${H - padT - padB}" fill="transparent" class="cursor-crosshair" onmouseenter="showForecastHover(${i}, ${histAvg.toFixed(2)})" onmouseleave="hideForecastHover()"/>`;
+      }).join('');
+
+      svg.innerHTML = `
+        ${grid}
+        ${baseLine}
+        ${bandTop.length ? `<polygon points="${bandTop.concat(bandBot).join(' ')}" fill="#fef3c7" opacity="0.75"/>` : ''}
+        <polyline points="${histPts.join(' ')}" fill="none" stroke="#1e40af" stroke-width="2.2"/>
+        <polyline points="${fcPts.join(' ')}" fill="none" stroke="#d97706" stroke-width="2.4" stroke-dasharray="5 3"/>
+        ${dots}
+        <line id="fc-crosshair" x1="0" y1="${padT}" x2="0" y2="${H-padB}" stroke="#0f172a" stroke-width="1.2" stroke-dasharray="3 2" visibility="hidden"/>
+        <circle id="fc-active-dot" cx="0" cy="0" r="5.5" fill="#ffffff" stroke="#0f172a" stroke-width="2.2" visibility="hidden"/>
+        ${labels}
+        <rect x="${W-260}" y="6" width="10" height="3" fill="#1e40af"/><text x="${W-244}" y="11" fill="#334155" font-size="11">Actual (Cleaned)</text>
+        <rect x="${W-140}" y="6" width="10" height="3" fill="#d97706"/><text x="${W-124}" y="11" fill="#334155" font-size="11">6-Mo Projection (90%)</text>
+        ${hitZones}
+      `;
+    }
+
+    function showForecastHover(idx, histAvg) {
+      const d = lastForecastSeries[idx];
+      if (!d) return;
+      const W = 700, H = 220, padL = 38, padR = 18, padT = 24, padB = 30;
+      const maxY = Math.max(8, ...lastForecastSeries.map(r => Number(r.upper_bound || r.closures_value || 0))) * 1.15;
+      const x = padL + (idx / Math.max(1, lastForecastSeries.length - 1)) * (W - padL - padR);
+      const y = padT + (1 - (Number(d.closures_value || 0) / maxY)) * (H - padT - padB);
+
+      const ch = document.getElementById('fc-crosshair');
+      const dot = document.getElementById('fc-active-dot');
+      if (ch && dot) {
+        ch.setAttribute('x1', x); ch.setAttribute('x2', x); ch.setAttribute('visibility', 'visible');
+        dot.setAttribute('cx', x); dot.setAttribute('cy', y); dot.setAttribute('visibility', 'visible');
+      }
+
+      const val = Number(d.closures_value || 0);
+      const diffPct = histAvg > 0 ? Math.round(((val - histAvg) / histAvg) * 100) : 0;
+      const isFc = d.time_series_type === 'forecast';
+      const takeaway = val > histAvg * 1.15
+        ? 'Above normal turnover — consider pre-staging micro-grant reserve capacity.'
+        : (val < histAvg * 0.85 ? 'Below normal corridor baseline — standard monitoring sufficient.' : 'In line with typical corridor turnover.');
+
+      const tip = document.getElementById('fc-tooltip');
+      tip.classList.remove('hidden');
+      tip.innerHTML = `
+        <div class="font-bold text-sm mb-0.5">${esc(d.month_date.slice(0,7))} · <span class="${isFc ? 'text-amber-300' : 'text-blue-300'}">${isFc ? 'Projected' : 'Actual'}</span></div>
+        <div>Closures: <strong>${val.toFixed(1)}</strong> (${diffPct >= 0 ? '+' : ''}${diffPct}% vs. baseline)${isFc ? ` · 90% range: ${d.lower_bound}–${d.upper_bound}` : ''}</div>
+        <div class="text-slate-300 mt-1">${takeaway}</div>
+      `;
+
+      document.getElementById('fc-takeaway-strip').innerHTML =
+        `<span><strong>${esc(d.month_date.slice(0,7))} (${isFc ? 'Projected' : 'Actual'}):</strong> <strong>${val.toFixed(1)} closures</strong> (${diffPct >= 0 ? '+' : ''}${diffPct}% vs. ${histAvg.toFixed(1)}/mo avg) — ${takeaway}</span>`;
+    }
+
+    function hideForecastHover() {
+      const ch = document.getElementById('fc-crosshair');
+      const dot = document.getElementById('fc-active-dot');
+      if (ch) ch.setAttribute('visibility', 'hidden');
+      if (dot) dot.setAttribute('visibility', 'hidden');
+      document.getElementById('fc-tooltip').classList.add('hidden');
+    }
+
+    // Global viewport-safe tooltip delegate (works for dynamically rendered rows too!)
+    const gTip = document.createElement('div');
+    gTip.id = 'global-tip';
+    gTip.style.display = 'none';
+    document.body.appendChild(gTip);
+
+    document.addEventListener('mouseover', (e) => {
+      const trigger = e.target.closest('.tip');
+      if (!trigger) return;
+      const box = trigger.querySelector('.tip-box');
+      if (!box || !box.innerHTML.trim()) return;
+      gTip.innerHTML = box.innerHTML;
+      gTip.style.display = 'block';
+      const rect = trigger.getBoundingClientRect();
+      const tw = gTip.offsetWidth || 260;
+      const th = gTip.offsetHeight || 60;
+      let left = rect.left + rect.width / 2 - tw / 2;
+      left = Math.max(10, Math.min(window.innerWidth - tw - 10, left));
+      let top = rect.top - th - 8;
+      if (top < 10) top = rect.bottom + 8;
+      gTip.style.left = left + 'px';
+      gTip.style.top = top + 'px';
+    });
+    document.addEventListener('mouseout', (e) => {
+      const trigger = e.target.closest('.tip');
+      if (trigger && (!e.relatedTarget || !trigger.contains(e.relatedTarget))) {
+        gTip.style.display = 'none';
+      }
+    });
+
+    // Boot
+    loadCitywide();
+    loadAnchors();
+    loadDashboard();
+    loadRbacPolicies();
+    updateBudgetRbacPill();
+  </script>
+</body>
+</html>

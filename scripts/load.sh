@@ -152,7 +152,7 @@ if dataset_exists; then
                      "${PROJECT_ID}:${DATASET}" 2>/dev/null \
                   | tr ',' '\n' | grep -i '"location"' | head -1 \
                   | sed 's/.*: *"\([^"]*\)".*/\1/' || true)"
-  if [[ -n "${existing_loc}" && "${existing_loc^^}" != "${LOCATION^^}" ]]; then
+  if [[ -n "${existing_loc}" && "$(echo "${existing_loc}" | tr '[:lower:]' '[:upper:]')" != "$(echo "${LOCATION}" | tr '[:lower:]' '[:upper:]')" ]]; then
     fail "Dataset ${DATASET} already exists in '${existing_loc}', but this script loads into
        '${LOCATION}'. BigQuery cannot load across regions, and a property graph must live in
        the same location as its tables. Either delete the dataset
