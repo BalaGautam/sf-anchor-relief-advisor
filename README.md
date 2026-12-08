@@ -602,11 +602,13 @@ own. Review before you accept.
 2. **You'll be asked to enable some APIs. Say yes.** Then the Colab Enterprise home page shows
    *another* **Enable APIs** button at the top. Click that too. Two prompts is expected—it isn't an
    error and you haven't done anything wrong.
-3. **My Notebooks** → **Import** → source **URL**, and paste this:
+3. **My Notebooks** → **Import** → set the source to **Cloud Storage**, and paste this path:
 
    ```
-   https://raw.githubusercontent.com/haggman/A4I2026-challenge-3-micro-grants/main/notebooks/c3_01_load_explore.ipynb
+   gs://class-demo/a4i-2026/notebooks/challenge-3-micro-grants/c3_01_load_explore.ipynb
    ```
+
+   *(If the Cloud Storage option is missing or rejects the path, open https://storage.googleapis.com/class-demo/a4i-2026/notebooks/challenge-3-micro-grants/c3_01_load_explore.ipynb in a browser tab to download the notebook, then use* ***Import → Upload****. The same file is in this repo at `notebooks/c3_01_load_explore.ipynb`.)*
 
 4. Click **Import**, open the notebook, set `CORRIDOR` at the top, and run the cells top to bottom.
    Section 1b creates the Enterprise-edition reservation that BigQuery Graph queries need (see
