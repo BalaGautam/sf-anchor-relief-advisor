@@ -605,7 +605,7 @@ own. Review before you accept.
 3. **My Notebooks** → **Import** → set the source to **Cloud Storage**, and paste this path:
 
    ```
-   gs://class-demo/a4i-2026/notebooks/challenge-3-micro-grants/c3_01_load_explore.ipynb
+   class-demo/a4i-2026/notebooks/challenge-3-micro-grants/c3_01_load_explore.ipynb
    ```
 
    *(If the Cloud Storage option is missing or rejects the path, open https://storage.googleapis.com/class-demo/a4i-2026/notebooks/challenge-3-micro-grants/c3_01_load_explore.ipynb in a browser tab to download the notebook, then use* ***Import → Upload****. The same file is in this repo at `notebooks/c3_01_load_explore.ipynb`.)*
